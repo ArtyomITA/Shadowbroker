@@ -4626,6 +4626,7 @@ const MaplibreViewer = ({
               type="symbol"
               layout={{
                 'text-field': ['get', 'label'],
+                'text-font': ['Noto Sans Bold'],
                 'text-size': 11,
                 'text-offset': [0, 2.2],
                 'text-anchor': 'top',
