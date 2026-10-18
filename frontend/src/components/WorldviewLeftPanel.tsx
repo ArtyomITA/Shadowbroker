@@ -1582,7 +1582,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
         {
           id: 'ai_intel',
           name: t('layers.aiIntel'),
-          source: 'AI Agent',
+          source: 'OpenClaw AI',
           count: null,
           icon: Zap,
         },
