@@ -81,8 +81,17 @@ describe('MaplibreViewer attribution and basemap gating', () => {
     expect(BASEMAP_CONFIG_SOFT_TIMEOUT_MS).toBeLessThan(BASEMAP_CONFIG_HARD_TIMEOUT_MS);
   });
 
-  it('does not require the old CARTO-only imagery insertion anchor', () => {
-    expect(VIEWER_SRC).not.toContain('beforeId="imagery-ceiling"');
+  it('Vergilius: mounts the imagery-ceiling background layer and anchors the four imagery layers to it', () => {
+    expect(VIEWER_SRC).toContain('<Layer id="imagery-ceiling" type="background"');
+    expect(VIEWER_SRC.match(/beforeId="imagery-ceiling"\s/g)).toHaveLength(4);
+    // il soffitto sta prima del primo livello immagine
+    expect(VIEWER_SRC.indexOf('id="imagery-ceiling"')).toBeLessThan(VIEWER_SRC.indexOf('id="esri-world-imagery-layer"'));
+  });
+
+  it('Vergilius: CARTO raster path carries glyphs for the label layers', () => {
+    const style = buildBasemapStyle('dark', 'k');
+    if (typeof style === 'string') throw new Error('expected CARTO style object');
+    expect(style.glyphs).toContain('{fontstack}');
   });
 });
 

@@ -14,6 +14,10 @@ export const OPENFREEMAP_STYLE_URLS: Record<BasemapTheme, string> = {
   light: 'https://tiles.openfreemap.org/styles/positron',
 };
 
+// Vergilius: lo stile raster CARTO non porta i caratteri da solo; i livelli etichetta
+// (text-font 'Noto Sans Bold') li chiedono qui. Lo stile OpenFreeMap porta i suoi.
+const GLYPHS_URL = 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf';
+
 const CARTO_SUBDOMAINS = ['a', 'b', 'c', 'd'] as const;
 const CARTO_RASTER_STYLE: Record<BasemapTheme, string> = {
   dark: 'dark_all',
@@ -51,6 +55,7 @@ export function buildBasemapStyle(
   const sourceId = `carto-${theme}`;
   return {
     version: 8,
+    glyphs: GLYPHS_URL,
     sources: {
       [sourceId]: {
         type: 'raster',

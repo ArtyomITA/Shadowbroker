@@ -2071,6 +2071,10 @@ const MaplibreViewer = ({
             '<a href="https://github.com/BigBodyCobain/Shadowbroker/blob/main/DATA-ATTRIBUTION.md" target="_blank" rel="noopener">full sources</a>',
           ]}
         />
+        {/* Vergilius: soffitto delle immagini satellitari. Il fondo OpenFreeMap e' uno stile
+            vettoriale in URL, non puo' contenerlo: lo montiamo qui, per primo, cosi' i livelli
+            immagine (beforeId="imagery-ceiling") stanno sempre sotto i livelli dati. */}
+        <Layer id="imagery-ceiling" type="background" paint={{ 'background-opacity': 0 }} />
         {/* Esri World Imagery — high-res static satellite (zoom 0-18+) */}
         {activeLayers.highres_satellite && (
           <Source
@@ -2086,6 +2090,7 @@ const MaplibreViewer = ({
             <Layer
               id="esri-world-imagery-layer"
               type="raster"
+              beforeId="imagery-ceiling"
               paint={{
                 'raster-opacity': 1,
                 'raster-fade-duration': 300,
@@ -2109,6 +2114,7 @@ const MaplibreViewer = ({
             <Layer
               id="gibs-modis-layer"
               type="raster"
+              beforeId="imagery-ceiling"
               paint={{
                 'raster-opacity': gibsOpacity ?? 0.6,
                 'raster-fade-duration': 0,
@@ -2132,6 +2138,7 @@ const MaplibreViewer = ({
               <Layer
                 id="viirs-nightlights-layer"
                 type="raster"
+                beforeId="imagery-ceiling"
                 paint={{
                   'raster-opacity': 0.9,
                   'raster-fade-duration': 0,
@@ -2155,6 +2162,7 @@ const MaplibreViewer = ({
             <Layer
               id="sentinel-hub-layer"
               type="raster"
+              beforeId="imagery-ceiling"
               paint={{
                 'raster-opacity': sentinelOpacity ?? 0.6,
                 'raster-fade-duration': 0,
