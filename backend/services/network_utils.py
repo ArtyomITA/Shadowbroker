@@ -22,6 +22,41 @@ _session.mount("https://", HTTPAdapter(max_retries=_retry, pool_maxsize=20))
 _session.mount("http://", HTTPAdapter(max_retries=_retry, pool_maxsize=10))
 
 
+# requests hands every verify=True pool the CA bundle path and urllib3 reloads the whole
+# bundle on each new HTTPS connection (~0.39 s CPU each, OpenSSL 3 on Windows). The GDELT
+# title enrichment alone opens ~2300 of them at startup. One shared context with the same
+# bundle (requests.certs.where(), certifi) gives the same trust store and loads it once.
+_TLS_CONTEXT = None
+_TLS_LOCK = threading.Lock()
+
+
+def _shared_tls_context():
+    global _TLS_CONTEXT
+    with _TLS_LOCK:
+        if _TLS_CONTEXT is None:
+            from requests.certs import where
+            from urllib3.util.ssl_ import create_urllib3_context
+
+            ctx = create_urllib3_context()
+            ctx.load_verify_locations(where())
+            _TLS_CONTEXT = ctx
+    return _TLS_CONTEXT
+
+
+_cert_verify_orig = HTTPAdapter.cert_verify
+
+
+def _cert_verify_shared(self, conn, url, verify, cert):
+    _cert_verify_orig(self, conn, url, verify, cert)
+    # Only the default bundle: a custom CA path (verify=str) or verify=False keeps urllib3's own handling.
+    if verify is True and url.lower().startswith("https") and getattr(conn, "ca_certs", None):
+        conn.conn_kw["ssl_context"] = _shared_tls_context()
+        conn.ca_certs = None
+
+
+HTTPAdapter.cert_verify = _cert_verify_shared
+
+
 # ---------------------------------------------------------------------------
 # Per-operator outbound identification
 # ---------------------------------------------------------------------------

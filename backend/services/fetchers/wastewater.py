@@ -46,6 +46,17 @@ _TARGET_DISPLAY: dict[str, str] = {
 _ALERT_CATEGORIES = {"high", "very high", "above normal"}
 
 
+# Only these fields are read by fetch_wastewater(); the rest of plants.json stays out of RAM.
+_PLANT_KEYS = ("id", "uuid", "name", "site_name", "city", "state", "country", "sewershed_pop")
+
+
+def _slim_plant(p: dict) -> dict:
+    slim = {k: p[k] for k in _PLANT_KEYS if k in p}
+    coords = ((p.get("point") or {}).get("coordinates") or [])[:2]
+    slim["point"] = {"coordinates": list(coords)}
+    return slim
+
+
 def _fetch_plants() -> list[dict]:
     """Fetch the full plants list from GCS, with 24h caching."""
     global _plants_cache, _plants_cache_ts
@@ -60,7 +71,7 @@ def _fetch_plants() -> list[dict]:
         return _plants_cache  # return stale cache on failure
 
     data = resp.json()
-    plants = data.get("plants", [])
+    plants = [_slim_plant(p) for p in data.get("plants", [])]
     _plants_cache = plants
     _plants_cache_ts = time.time()
     logger.info(f"WastewaterSCAN: cached {len(plants)} plant locations")

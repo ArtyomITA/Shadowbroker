@@ -2853,7 +2853,9 @@ async def lifespan(app: FastAPI):
         def _prime_aircraft_database():
             try:
                 from services.fetchers.aircraft_database import refresh_aircraft_database
-                refresh_aircraft_database(force=True)
+                # The snapshot now lives on disk: reuse it when younger than the 5-day
+                # refresh interval instead of re-downloading ~108 MB on every start.
+                refresh_aircraft_database()
             except Exception as e:
                 logger.warning(f"Aircraft database prime failed (non-fatal): {e}")
 
@@ -12204,6 +12206,12 @@ if __name__ == "__main__":
     # 8000, visto il 20 set 2026). Policy fino a uvicorn 0.35, `loop=` dalla 0.36:
     # dettagli in services/uvicorn_loop.py.
     from services.uvicorn_loop import windows_selector_loop_kwargs
+
+    # Vergilius: `python main.py` esegue questo file come __main__ e "main:app" lo rieseguirebbe
+    # come `main` (secondo FastAPI app con ~520 route, tenuto vivo). Stesso modulo con due nomi.
+    import sys as _sys
+
+    _sys.modules.setdefault("main", _sys.modules[__name__])
 
     uvicorn.run(
         "main:app",

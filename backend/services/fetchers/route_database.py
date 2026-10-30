@@ -11,9 +11,10 @@ import csv
 import gzip
 import io
 import logging
+import sys
 import threading
 import time
-from typing import Any
+from typing import Any, Iterable, Iterator
 
 import requests
 
@@ -31,25 +32,27 @@ _REFRESH_INTERVAL_S = 5 * 24 * 3600
 _HTTP_TIMEOUT_S = 60
 
 _lock = threading.RLock()
-_routes_by_callsign: dict[str, dict[str, Any]] = {}
+# callsign -> (origin ICAO, destination ICAO): the only two fields lookup_route reads.
+_routes_by_callsign: dict[str, tuple[str, str]] = {}
 _airports_by_icao: dict[str, dict[str, Any]] = {}
 _last_refresh = 0.0
 _refresh_in_progress = False
 
 
-def _fetch_csv_gz(url: str) -> list[dict[str, str]]:
+def _fetch_csv_gz(url: str) -> Iterator[dict[str, str]]:
+    """Yield CSV rows one at a time: the decompressed text is never held whole."""
     response = requests.get(
         url,
         timeout=_HTTP_TIMEOUT_S,
         headers={"User-Agent": _route_db_user_agent(), "Accept-Encoding": "gzip"},
     )
     response.raise_for_status()
-    text = gzip.decompress(response.content).decode("utf-8-sig")
-    return list(csv.DictReader(io.StringIO(text)))
+    with gzip.open(io.BytesIO(response.content), "rt", encoding="utf-8-sig", newline="") as fh:
+        yield from csv.DictReader(fh)
 
 
-def _build_route_index(rows: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
-    index: dict[str, dict[str, Any]] = {}
+def _build_route_index(rows: Iterable[dict[str, str]]) -> dict[str, tuple[str, str]]:
+    index: dict[str, tuple[str, str]] = {}
     for row in rows:
         callsign = (row.get("Callsign") or "").strip().upper()
         airport_codes = (row.get("AirportCodes") or "").strip()
@@ -58,15 +61,11 @@ def _build_route_index(rows: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
         icaos = [c.strip() for c in airport_codes.split("-") if c.strip()]
         if len(icaos) < 2:
             continue
-        index[callsign] = {
-            "airline_code": (row.get("AirlineCode") or "").strip(),
-            "airport_codes": airport_codes,
-            "airport_icaos": icaos,
-        }
+        index[callsign] = (sys.intern(icaos[0].upper()), sys.intern(icaos[-1].upper()))
     return index
 
 
-def _build_airport_index(rows: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
+def _build_airport_index(rows: Iterable[dict[str, str]]) -> dict[str, dict[str, Any]]:
     index: dict[str, dict[str, Any]] = {}
     for row in rows:
         icao = (row.get("ICAO") or "").strip().upper()
@@ -105,10 +104,8 @@ def refresh_route_database(force: bool = False) -> bool:
 
     try:
         started = time.time()
-        airport_rows = _fetch_csv_gz(_AIRPORTS_URL)
-        route_rows = _fetch_csv_gz(_ROUTES_URL)
-        airports = _build_airport_index(airport_rows)
-        routes = _build_route_index(route_rows)
+        airports = _build_airport_index(_fetch_csv_gz(_AIRPORTS_URL))
+        routes = _build_route_index(_fetch_csv_gz(_ROUTES_URL))
         with _lock:
             _airports_by_icao.clear()
             _airports_by_icao.update(airports)
@@ -143,9 +140,8 @@ def lookup_route(callsign: str) -> dict[str, Any] | None:
         route = _routes_by_callsign.get(key)
         if not route:
             return None
-        icaos = route["airport_icaos"]
-        orig = _airports_by_icao.get(icaos[0].upper())
-        dest = _airports_by_icao.get(icaos[-1].upper())
+        orig = _airports_by_icao.get(route[0])
+        dest = _airports_by_icao.get(route[1])
     if not orig or not dest:
         return None
     return {

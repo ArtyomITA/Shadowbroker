@@ -14,8 +14,11 @@ from __future__ import annotations
 
 import csv
 import logging
+import os
+import sqlite3
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import defusedxml.ElementTree as ET
@@ -39,9 +42,33 @@ _REFRESH_INTERVAL_S = 5 * 24 * 3600
 _LIST_TIMEOUT_S = 30
 _DOWNLOAD_TIMEOUT_S = 600
 _lock = threading.RLock()
-_aircraft_by_hex: dict[str, dict[str, str]] = {}
+# On disk, not in RAM: ~600k records as Python dicts cost ~300 MB of heap, a
+# sqlite file costs a few MB of page cache. Same lookups, same answers.
+_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "aircraft_db.sqlite"
+_COLUMNS = ("typecode", "model", "manufacturer", "registration", "operator")
+_conn: sqlite3.Connection | None = None
+_count = 0
 _last_refresh = 0.0
 _in_progress = False
+
+
+def _open_db() -> None:
+    """Open the existing snapshot (call with _lock held). Its mtime is the refresh clock."""
+    global _conn, _count, _last_refresh
+    if _conn is not None or not _DB_PATH.exists():
+        return
+    try:
+        # immutable=1: no per-query file locking (379 us -> 13 us per lookup on Windows). Safe
+        # because the file is never written in place: refresh builds a .tmp and os.replace()s it
+        # after this connection is closed.
+        conn = sqlite3.connect(
+            _DB_PATH.as_uri() + "?mode=ro&immutable=1", uri=True, check_same_thread=False
+        )
+        _count = conn.execute("SELECT COUNT(*) FROM aircraft").fetchone()[0]
+        _last_refresh = _DB_PATH.stat().st_mtime
+        _conn = conn
+    except (sqlite3.Error, OSError):
+        _conn = None
 
 
 def _latest_snapshot_key() -> str:
@@ -65,51 +92,59 @@ def _latest_snapshot_key() -> str:
     return sorted(keys)[-1]
 
 
-def _stream_csv_index(url: str) -> dict[str, dict[str, str]]:
-    """Stream-parse the OpenSky aircraft CSV into a hex-keyed index.
+def _stream_csv_into(url: str, path: Path) -> int:
+    """Stream-parse the OpenSky aircraft CSV into a fresh sqlite file at ``path``.
 
     The CSV uses single-quote quoting, so csv.DictReader is configured with
-    ``quotechar="'"``. Rows are processed line-by-line via iter_lines() to
-    keep memory bounded even though the file is ~108 MB.
+    ``quotechar="'"``. Rows go to disk in batches, so memory stays flat
+    even though the file is ~108 MB.
     """
-    with requests.get(
-        url,
-        timeout=_DOWNLOAD_TIMEOUT_S,
-        stream=True,
-        headers={"User-Agent": _aircraft_db_user_agent()},
-    ) as response:
-        response.raise_for_status()
-        line_iter = (
-            line.decode("utf-8", errors="replace")
-            for line in response.iter_lines(decode_unicode=False)
-            if line
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    db = sqlite3.connect(path)
+    try:
+        db.execute(
+            "CREATE TABLE aircraft (hex TEXT PRIMARY KEY, typecode TEXT, model TEXT, "
+            "manufacturer TEXT, registration TEXT, operator TEXT) WITHOUT ROWID"
         )
-        reader = csv.DictReader(line_iter, quotechar="'")
-        index: dict[str, dict[str, str]] = {}
-        for row in reader:
-            hex_code = (row.get("icao24") or "").strip().lower()
-            if not hex_code or hex_code == "000000":
-                continue
-            typecode = (row.get("typecode") or "").strip().upper()
-            model = (row.get("model") or "").strip()
-            mfr = (row.get("manufacturerName") or "").strip()
-            registration = (row.get("registration") or "").strip().upper()
-            operator = (row.get("operator") or "").strip()
-            if not (typecode or model):
-                continue
-            entry: dict[str, str] = {}
-            if typecode:
-                entry["typecode"] = typecode
-            if model:
-                entry["model"] = model
-            if mfr:
-                entry["manufacturer"] = mfr
-            if registration:
-                entry["registration"] = registration
-            if operator:
-                entry["operator"] = operator
-            index[hex_code] = entry
-    return index
+        batch: list[tuple[str, ...]] = []
+        with requests.get(
+            url,
+            timeout=_DOWNLOAD_TIMEOUT_S,
+            stream=True,
+            headers={"User-Agent": _aircraft_db_user_agent()},
+        ) as response:
+            response.raise_for_status()
+            line_iter = (
+                line.decode("utf-8", errors="replace")
+                for line in response.iter_lines(decode_unicode=False)
+                if line
+            )
+            for row in csv.DictReader(line_iter, quotechar="'"):
+                hex_code = (row.get("icao24") or "").strip().lower()
+                if not hex_code or hex_code == "000000":
+                    continue
+                typecode = (row.get("typecode") or "").strip().upper()
+                model = (row.get("model") or "").strip()
+                if not (typecode or model):
+                    continue
+                batch.append((
+                    hex_code,
+                    typecode,
+                    model,
+                    (row.get("manufacturerName") or "").strip(),
+                    (row.get("registration") or "").strip().upper(),
+                    (row.get("operator") or "").strip(),
+                ))
+                if len(batch) >= 5000:
+                    db.executemany("INSERT OR REPLACE INTO aircraft VALUES (?,?,?,?,?,?)", batch)
+                    batch.clear()
+        if batch:
+            db.executemany("INSERT OR REPLACE INTO aircraft VALUES (?,?,?,?,?,?)", batch)
+        db.commit()
+        return db.execute("SELECT COUNT(*) FROM aircraft").fetchone()[0]
+    finally:
+        db.close()
 
 
 def refresh_aircraft_database(force: bool = False) -> bool:
@@ -118,33 +153,39 @@ def refresh_aircraft_database(force: bool = False) -> bool:
     Returns True if a refresh was performed (success or attempted), False if
     skipped because the cache is still fresh or another refresh is in flight.
     """
-    global _last_refresh, _in_progress
+    global _conn, _count, _last_refresh, _in_progress
 
     now = time.time()
     with _lock:
         if _in_progress:
             return False
-        if not force and (now - _last_refresh) < _REFRESH_INTERVAL_S and _aircraft_by_hex:
+        _open_db()
+        if not force and (now - _last_refresh) < _REFRESH_INTERVAL_S and _count:
             return False
         _in_progress = True
 
+    tmp = _DB_PATH.with_suffix(".sqlite.tmp")
     try:
         started = time.time()
         key = _latest_snapshot_key()
-        index = _stream_csv_index(_BUCKET_BASE + key)
+        count = _stream_csv_into(_BUCKET_BASE + key, tmp)
         with _lock:
-            _aircraft_by_hex.clear()
-            _aircraft_by_hex.update(index)
+            if _conn is not None:
+                _conn.close()
+                _conn = None
+            os.replace(tmp, _DB_PATH)
+            _open_db()
             _last_refresh = time.time()
         logger.info(
             "aircraft database refreshed in %.1fs from %s: %d aircraft",
             time.time() - started,
             key,
-            len(index),
+            count,
         )
         return True
-    except (requests.RequestException, OSError, ValueError, ET.ParseError) as exc:
+    except (requests.RequestException, OSError, ValueError, ET.ParseError, sqlite3.Error) as exc:
         logger.warning("aircraft database refresh failed: %s", exc)
+        tmp.unlink(missing_ok=True)
         return True
     finally:
         with _lock:
@@ -157,8 +198,16 @@ def lookup_aircraft(icao24: str) -> dict[str, str] | None:
     if not key:
         return None
     with _lock:
-        entry = _aircraft_by_hex.get(key)
-    return dict(entry) if entry else None
+        _open_db()
+        if _conn is None:
+            return None
+        row = _conn.execute(
+            "SELECT typecode, model, manufacturer, registration, operator FROM aircraft WHERE hex = ?",
+            (key,),
+        ).fetchone()
+    if not row:
+        return None
+    return {col: val for col, val in zip(_COLUMNS, row) if val}
 
 
 def lookup_aircraft_type(icao24: str) -> str:
@@ -173,6 +222,6 @@ def aircraft_database_status() -> dict[str, Any]:
     with _lock:
         return {
             "last_refresh": _last_refresh,
-            "aircraft": len(_aircraft_by_hex),
+            "aircraft": _count,
             "in_progress": _in_progress,
         }
