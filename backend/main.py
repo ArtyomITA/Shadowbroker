@@ -2853,7 +2853,9 @@ async def lifespan(app: FastAPI):
         def _prime_aircraft_database():
             try:
                 from services.fetchers.aircraft_database import refresh_aircraft_database
-                refresh_aircraft_database(force=True)
+                # The snapshot now lives on disk: reuse it when younger than the 5-day
+                # refresh interval instead of re-downloading ~108 MB on every start.
+                refresh_aircraft_database()
             except Exception as e:
                 logger.warning(f"Aircraft database prime failed (non-fatal): {e}")
 
