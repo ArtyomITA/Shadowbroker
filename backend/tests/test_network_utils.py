@@ -166,3 +166,35 @@ class TestFetchWithCurl:
             headers = call_args.kwargs.get("headers", {})
             assert "Authorization" in headers
             assert headers["Authorization"] == "Bearer token123"
+
+
+class TestSharedTlsContext:
+    """verify=True pools share one CA-loaded context instead of reloading the bundle per connection."""
+
+    @staticmethod
+    def _pool():
+        return MagicMock(conn_kw={}, ca_certs=None, ca_cert_dir=None, cert_reqs=None)
+
+    def test_default_bundle_uses_one_shared_context(self):
+        import ssl
+        from requests.adapters import HTTPAdapter
+
+        a, b = self._pool(), self._pool()
+        HTTPAdapter().cert_verify(a, "https://example.com/x", True, None)
+        HTTPAdapter().cert_verify(b, "https://example.org/y", True, None)
+        ctx = a.conn_kw["ssl_context"]
+        assert ctx is b.conn_kw["ssl_context"]
+        assert a.ca_certs is None and a.cert_reqs == "CERT_REQUIRED"
+        assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname is True
+
+    def test_other_verify_modes_keep_urllib3_handling(self, tmp_path):
+        from requests.adapters import HTTPAdapter
+
+        off = self._pool()
+        HTTPAdapter().cert_verify(off, "https://example.com/x", False, None)
+        assert "ssl_context" not in off.conn_kw and off.cert_reqs == "CERT_NONE"
+        bundle = tmp_path / "ca.pem"
+        bundle.write_text("x")
+        custom = self._pool()
+        HTTPAdapter().cert_verify(custom, "https://example.com/x", str(bundle), None)
+        assert "ssl_context" not in custom.conn_kw and custom.ca_certs == str(bundle)
