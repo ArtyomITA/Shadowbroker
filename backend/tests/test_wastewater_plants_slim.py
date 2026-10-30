@@ -27,7 +27,10 @@ class _Resp:
 
 
 def _run(monkeypatch):
-    ww._plants_cache, ww._plants_cache_ts = [], 0
+    monkeypatch.setattr(ww, "_plants_cache", [])
+    monkeypatch.setattr(ww, "_plants_cache_ts", 0)
+    monkeypatch.setitem(ww.latest_data, "wastewater", [])
+    monkeypatch.setattr(ww, "_mark_fresh", lambda *a, **k: None)
     monkeypatch.setattr(ww, "fetch_with_curl", lambda *a, **k: _Resp())
     monkeypatch.setattr(ww, "_fetch_plant_latest", lambda pid: None)
     monkeypatch.setattr("services.fetchers._store.is_any_active", lambda *a, **k: True)
