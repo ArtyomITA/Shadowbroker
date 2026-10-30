@@ -12207,6 +12207,12 @@ if __name__ == "__main__":
     # dettagli in services/uvicorn_loop.py.
     from services.uvicorn_loop import windows_selector_loop_kwargs
 
+    # Vergilius: `python main.py` esegue questo file come __main__ e "main:app" lo rieseguirebbe
+    # come `main` (secondo FastAPI app con ~520 route, tenuto vivo). Stesso modulo con due nomi.
+    import sys as _sys
+
+    _sys.modules.setdefault("main", _sys.modules[__name__])
+
     uvicorn.run(
         "main:app",
         host=_host,
