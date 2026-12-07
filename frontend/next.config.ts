@@ -1,4 +1,14 @@
 import type { NextConfig } from 'next';
+import { copyFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Serve the dependency's raw worker; Next's development compiler otherwise
+// injects React Refresh globals into this standalone module.
+// maplibre-gl 6 needs it: MaplibreViewer.tsx points setWorkerUrl at this copy.
+const workerSource = join(process.cwd(), 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
+if (existsSync(workerSource)) {
+  copyFileSync(workerSource, join(process.cwd(), 'public/maplibre-gl-worker.mjs'));
+}
 
 // /api/* requests are proxied to the backend by the catch-all route handler at
 // src/app/api/[...path]/route.ts, which reads BACKEND_URL at request time.
@@ -59,7 +69,8 @@ const nextConfig: NextConfig = {
   // l'indirizzo puo' essere l'una o l'altra forma a seconda di come si e'
   // arrivati su Odysseus.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
-  transpilePackages: ['react-map-gl', 'maplibre-gl'],
+  // The MapLibre worker is a standalone module; React Refresh breaks it.
+  transpilePackages: ['react-map-gl'],
   output: isDesktopExport ? 'export' : 'standalone',
   devIndicators: false,
   experimental: isDesktopExport
