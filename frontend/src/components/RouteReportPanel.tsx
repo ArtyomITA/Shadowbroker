@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDownUp, Camera, ChevronDown, ChevronRight, Gauge, Loader2, Navigation, X } from 'lucide-react';
 import { buildCctvProxyUrl } from '@/lib/cctvProxy';
+import { articleSourceUrl } from '@/lib/newsArticles';
 import { fetchRouteReport, ROUTE_REPORT_HAS_LIVE_TRAFFIC, ROUTE_REPORT_PRIVACY_NOTE } from '@/lib/routeReportClient';
 import { formatDuration, routeBounds, setRouteReport, useRouteReport, type RouteCamera } from '@/lib/routeReport';
 
@@ -224,9 +225,12 @@ export default function RouteReportPanel({
                           ) : cam.media_type === 'video' && /\.mp4(\?|$)/i.test(cam.media_url || '') ? (
                             <video src={url} autoPlay muted loop playsInline preload="metadata" className="w-full rounded" aria-label={`Traffic camera clip: ${cam.name}`} />
                           ) : (
-                            <a href={cam.media_url} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
-                              Open the live feed
-                            </a>
+                            // feed links come from ingested public feeds: only http(s) becomes a link
+                            articleSourceUrl(cam.media_url) && (
+                              <a href={articleSourceUrl(cam.media_url) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
+                                Open the live feed
+                              </a>
+                            )
                           )}
                           {cam.agency && <div className="mt-1 text-[10px] text-[var(--text-muted)]">Camera: {cam.agency}</div>}
                         </div>
