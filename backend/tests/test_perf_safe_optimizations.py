@@ -56,8 +56,10 @@ def test_active_layers_defaults_match_dashboard_first_paint():
     """Backend must not prefetch layers the dashboard starts with disabled."""
     from services.fetchers import _store
 
+    # cctv, malware_c2 and cyber_threats are on by default in Vergilius so the camera
+    # DB and the threat feeds keep growing; SB_PIN_LAYERS stops the dashboard from
+    # switching them off at first paint.
     off_by_default = {
-        "cctv": False,
         "firms": False,
         "datacenters": False,
         "power_plants": False,
