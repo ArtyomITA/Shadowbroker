@@ -62,6 +62,12 @@ These sources have their own terms; consult each link before redistributing.
 | OpenFreeMap / OpenMapTiles | https://openfreemap.org | OSM/OpenMapTiles attribution | Default dark/light vector basemap |\n| CARTO basemaps | https://carto.com | CARTO attribution required | Optional keyed raster basemap override |
 | Esri World Imagery | https://www.arcgis.com | Esri terms | High-res satellite basemap |
 | IODA (Georgia Tech) | https://ioda.inetintel.cc.gatech.edu | Research/academic terms | Internet outage data |
+| abuse.ch Feodo Tracker | https://feodotracker.abuse.ch | CC0 | Botnet C2 servers (malware C2 layer) |
+| C2IntelFeeds (drb-ra) | https://github.com/drb-ra/C2IntelFeeds | CC BY-NC-SA 4.0 (attribution, non-commercial, share-alike) | Cobalt Strike C2 servers (malware C2 layer) |
+| ViriBack C2 Tracker | https://tracker.viriback.com | Per-site terms | C2 panels (malware C2 layer), located with RIPEstat |
+| RIPEstat (RIPE NCC) | https://stat.ripe.net | RIPE NCC terms | IP geolocation of ViriBack C2 panels |
+| DB-IP Lite | https://db-ip.com | CC BY 4.0 ("IP Geolocation by DB-IP") | Offline IP city and ASN lookup (recon toolkit) |
+| US Treasury OFAC + Trade.gov CSL | https://ofac.treasury.gov | Public domain (US Federal) | Sanctions lists: SDN plus non-SDN (1260H, UFLPA, FCC) |
 
 ---
 
