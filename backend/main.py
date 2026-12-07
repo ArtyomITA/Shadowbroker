@@ -2870,6 +2870,15 @@ async def lifespan(app: FastAPI):
         # Start the recurring scheduler (fast=60s, slow=30min).
         start_scheduler()
 
+        # Vergilius: the agent's watches live in SQLite; put them back after a restart
+        # (starts the watchdog thread only if one is active, no model inference).
+        try:
+            from services.openclaw_watchdog import restore_watches
+
+            restore_watches()
+        except Exception as e:
+            logger.warning(f"Watch restore failed (non-fatal): {e}")
+
         # Kick off the full data preload in a background thread so the server
         # is listening on port 8000 instantly.  The frontend's adaptive polling
         # (retries every 3s) will pick up data piecemeal as each fetcher finishes.
@@ -2904,6 +2913,12 @@ async def lifespan(app: FastAPI):
         _NODE_SYNC_STOP.set()
         stop_ais_stream()
         stop_scheduler()
+        try:
+            from services.openclaw_watchdog import stop_watchdog
+
+            stop_watchdog()
+        except Exception:
+            pass
         stop_carrier_tracker()
         try:
             from services.aprs_is_bridge import aprs_is_bridge
