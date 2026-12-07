@@ -80,3 +80,36 @@ def test_camera_db_uses_wal_so_readers_do_not_wait_for_ingest(cam_db):
         assert conn.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
     finally:
         conn.close()
+
+
+def test_get_camera_media_hides_plate_readers_and_unknown_ids(cam_db):
+    assert cctv_pipeline.get_camera_media("A-1")["media_url"] == "https://cams.example.org/a.jpg"
+    assert cctv_pipeline.get_camera_media("A-3")["snapshot"] == "clip"
+    assert cctv_pipeline.get_camera_media("ALPR-2") is None
+    assert cctv_pipeline.get_camera_media("ALPR-1") is None
+    assert cctv_pipeline.get_camera_media("NOPE") is None
+    assert cctv_pipeline.get_camera_media("") is None
+
+
+def test_snapshot_endpoint_by_id(cam_db, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.responses import Response
+    from fastapi.testclient import TestClient
+    from routers import cctv as cctv_router
+
+    asked = []
+    monkeypatch.setattr(cctv_router, "_cctv_host_allowed", lambda host: host == "cams.example.org")
+    monkeypatch.setattr(
+        cctv_router, "_proxy_cctv_media_response",
+        lambda request, url: asked.append(url) or Response(content=b"JPEG", media_type="image/jpeg"),
+    )
+    app = FastAPI()
+    app.state.limiter = cctv_router.limiter
+    app.include_router(cctv_router.router)
+    client = TestClient(app)
+    ok = client.get("/api/cctv/snapshot", params={"id": "A-1"})
+    assert ok.status_code == 200 and ok.content == b"JPEG" and asked == ["https://cams.example.org/a.jpg"]
+    assert client.get("/api/cctv/snapshot", params={"id": "A-3"}).status_code == 415
+    assert client.get("/api/cctv/snapshot", params={"id": "ALPR-2"}).status_code == 404
+    assert client.get("/api/cctv/snapshot", params={"id": "NOPE"}).status_code == 404
+    assert len(asked) == 1

@@ -3378,3 +3378,30 @@ def find_cameras_near(
         "matched": len(found),
         "radius_km": radius_km,
     }
+
+
+def get_camera_media(camera_id: str) -> Dict[str, Any] | None:
+    """Media address and type of one viewable camera, or None (unknown id, plate reader, no address)."""
+    camera_id = str(camera_id or "").strip()
+    if not camera_id or camera_id.upper().startswith("ALPR"):
+        return None
+    conn = sqlite3.connect(str(DB_PATH), timeout=15)
+    conn.row_factory = sqlite3.Row
+    try:
+        row = conn.execute(
+            "SELECT id, source_agency, direction_facing, media_url, media_type FROM cameras WHERE id = ?",
+            (camera_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row or not str(row["media_url"] or "").strip():
+        return None
+    media_type = str(row["media_type"] or _detect_media_type(row["media_url"])).lower()
+    return {
+        "id": row["id"],
+        "name": row["direction_facing"] or "",
+        "source": row["source_agency"] or "",
+        "media_url": row["media_url"],
+        "media_type": media_type,
+        "snapshot": _FIND_CAMERA_KINDS.get(media_type, "none"),
+    }

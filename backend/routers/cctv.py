@@ -540,3 +540,27 @@ async def cctv_media_proxy(request: Request, url: str = Query(...)):
     if parsed.scheme not in ("http", "https"):
         raise HTTPException(status_code=400, detail="Invalid scheme")
     return _proxy_cctv_media_response(request, url)
+
+
+@router.get("/api/cctv/snapshot")
+@limiter.limit("60/minute")
+async def cctv_snapshot(request: Request, id: str = Query(..., min_length=1, max_length=120)):
+    """One current picture of a camera, by id from find_cameras.
+
+    The media address stays on the server and goes through the same host
+    allow-list and fetch profiles as /api/cctv/media. Still pictures only:
+    clips and streams answer 415.
+    """
+    import asyncio
+    from services.cctv_pipeline import get_camera_media
+
+    camera = await asyncio.to_thread(get_camera_media, id)
+    if not camera:
+        raise HTTPException(status_code=404, detail="No viewable camera with that id")
+    if camera["snapshot"] != "image":
+        raise HTTPException(status_code=415, detail="This camera is a video stream, not a still picture")
+    from urllib.parse import urlparse
+    parsed = urlparse(camera["media_url"])
+    if parsed.scheme not in ("http", "https") or not _cctv_host_allowed(parsed.hostname):
+        raise HTTPException(status_code=403, detail="Camera host not allowed")
+    return await asyncio.to_thread(_proxy_cctv_media_response, request, camera["media_url"])
