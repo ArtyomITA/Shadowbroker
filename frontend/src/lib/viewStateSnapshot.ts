@@ -73,7 +73,7 @@ export function scaleClass(zoom: number): string {
 
 function cleanText(value: unknown, limit: number): string {
   // eslint-disable-next-line no-control-regex
-  return String(value ?? '').replace(/[\u0000-\u001f\u007f-\u009f  ]+/g, ' ').trim().slice(0, limit);
+  return String(value ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim().slice(0, limit);
 }
 
 function pointOf(item: unknown): [number, number] | null {

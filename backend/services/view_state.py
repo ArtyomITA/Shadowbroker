@@ -18,7 +18,7 @@ from typing import Any
 STALE_AFTER_S = 120.0
 MAX_BODY_BYTES = 4096
 _MAX_COUNTS = 24
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f  ]+")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 
 _lock = threading.Lock()
 _latest: dict[str, Any] | None = None
