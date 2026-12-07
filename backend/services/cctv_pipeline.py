@@ -305,6 +305,11 @@ def init_db():
         )
     """
     )
+    try:
+        # Readers (map, find_cameras) must not wait for the long ingest writes.
+        cursor.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        pass  # database busy right now: stays as it is, tried again on the next ingest
     cursor.execute("PRAGMA table_info(cameras)")
     columns = {str(row[1]) for row in cursor.fetchall()}
     if "media_type" not in columns:
@@ -3285,3 +3290,91 @@ def get_all_cameras(
         )
         cameras.append(cam)
     return cameras
+
+
+_FIND_CAMERA_KINDS = {"image": "image", "video": "clip", "mjpeg": "clip", "hls": "clip"}
+
+
+def find_cameras_near(
+    lat: float,
+    lng: float,
+    radius_km: float = 10.0,
+    query: str = "",
+    limit: int = 8,
+) -> Dict[str, Any]:
+    """Nearest public cameras to a point, straight from the camera DB.
+
+    Works whether or not the cctv layer is on and, unlike the layer slice,
+    sorts by distance before cutting. Only rows with a media address and a
+    viewable type are returned (plate readers and placeholders stay out), and
+    the address itself is never part of the answer: a snapshot goes through
+    the media proxy by camera id.
+    """
+    import math
+
+    lat = float(lat)
+    lng = float(lng)
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        raise ValueError("lat/lng out of range")
+    radius_km = min(max(float(radius_km or 10.0), 0.1), 200.0)
+    limit = min(max(int(limit or 8), 1), 20)
+
+    dlat = radius_km / 111.32
+    dlon = min(radius_km / (111.32 * max(math.cos(math.radians(lat)), 0.01)), 180.0)
+    where = ["lat BETWEEN ? AND ?", "media_url IS NOT NULL", "media_url != ''", "id NOT LIKE 'ALPR%'"]
+    params: list = [lat - dlat, lat + dlat]
+    west, east = lng - dlon, lng + dlon
+    if west < -180.0 or east > 180.0:  # box crosses the antimeridian: the distance check below stays exact
+        where.append("(lon >= ? OR lon <= ?)")
+        params += [((west + 180.0) % 360.0) - 180.0, ((east + 180.0) % 360.0) - 180.0]
+    else:
+        where.append("lon BETWEEN ? AND ?")
+        params += [west, east]
+    words = [w for w in re.split(r"\s+", (query or "").strip().lower()) if w][:5]
+    for w in words:
+        where.append("(instr(lower(coalesce(direction_facing, '')), ?) > 0 OR instr(lower(coalesce(source_agency, '')), ?) > 0)")
+        params += [w, w]
+
+    conn = sqlite3.connect(str(DB_PATH), timeout=15)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT id, source_agency, lat, lon, direction_facing, media_type, media_url "
+            f"FROM cameras WHERE {' AND '.join(where)}",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+
+    found = []
+    for row in rows:
+        kind = _FIND_CAMERA_KINDS.get(str(row["media_type"] or _detect_media_type(row["media_url"])).lower())
+        if not kind:
+            continue
+        p1, p2 = math.radians(lat), math.radians(row["lat"])
+        a = (
+            math.sin((p2 - p1) / 2) ** 2
+            + math.cos(p1) * math.cos(p2) * math.sin(math.radians(row["lon"] - lng) / 2) ** 2
+        )
+        dist = 6371.0088 * 2 * math.asin(min(1.0, math.sqrt(a)))
+        if dist > radius_km:
+            continue
+        found.append(
+            {
+                "id": row["id"],
+                "name": row["direction_facing"] or "",
+                "source": row["source_agency"] or "",
+                "lat": row["lat"],
+                "lng": row["lon"],
+                "distance_km": round(dist, 2),
+                "media_type": row["media_type"] or "image",
+                "snapshot": kind,
+            }
+        )
+    found.sort(key=lambda c: (c["distance_km"], c["id"]))
+    return {
+        "cameras": found[:limit],
+        "count": min(len(found), limit),
+        "matched": len(found),
+        "radius_km": radius_km,
+    }

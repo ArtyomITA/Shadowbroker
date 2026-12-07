@@ -67,6 +67,7 @@ READ_COMMANDS = frozenset({
     "search_telemetry",
     "search_news",
     "entities_near",
+    "find_cameras",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1282,6 +1283,24 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         )
         if _wants_compact(args):
             return {"ok": True, "data": _compact_query_result(result), "format": "compressed_v1"}
+        return {"ok": True, "data": result}
+
+    if cmd == "find_cameras":
+        from services.cctv_pipeline import find_cameras_near
+        lat = args.get("lat")
+        lng = args.get("lng")
+        if lat is None or lng is None:
+            return {"ok": False, "detail": "lat and lng required"}
+        try:
+            result = find_cameras_near(
+                lat=lat,
+                lng=lng,
+                radius_km=args.get("radius_km", 10),
+                query=str(args.get("query", "") or ""),
+                limit=args.get("limit", 8),
+            )
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
         return {"ok": True, "data": result}
 
     if cmd == "osint_lookup":

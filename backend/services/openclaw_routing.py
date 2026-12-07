@@ -30,6 +30,7 @@ LATENCY_TIER_MS: dict[str, int] = {
     "find_ships": 25,
     "find_entity": 30,
     "entities_near": 30,
+    "find_cameras": 15,
     "brief_area": 30,
     "get_layer_slice": 50,
     "correlate_entity": 15,

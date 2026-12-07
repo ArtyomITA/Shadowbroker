@@ -1906,6 +1906,19 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{results: [{source_layer, label, lat, lng, distance_km, type, id}], version: int, truncated: bool}",
             },
             {
+                "name": "find_cameras",
+                "type": "read",
+                "description": "Nearest public traffic/weather cameras to a point, sorted by distance, read from the camera database (works with the cctv layer on or off). Each result says whether a still picture can be fetched; the picture itself comes from the media proxy by camera id.",
+                "parameters": {
+                    "lat": {"type": "float", "required": True, "description": "Center latitude"},
+                    "lng": {"type": "float", "required": True, "description": "Center longitude"},
+                    "radius_km": {"type": "float", "required": False, "description": "Search radius in km (default 10, max 200)"},
+                    "query": {"type": "string", "required": False, "description": "Words that must appear in the camera name or source (e.g. 'broadway')"},
+                    "limit": {"type": "integer", "required": False, "description": "Max results (default 8, max 20)"},
+                },
+                "returns": "{cameras: [{id, name, source, lat, lng, distance_km, media_type, snapshot: image|clip}], count, matched, radius_km}",
+            },
+            {
                 "name": "brief_area",
                 "type": "read",
                 "description": "Compact area briefing around a coordinate: nearby entities, optional topic news, and selected context layers. Use instead of pulling full fast+slow telemetry for a location question.",
@@ -2645,6 +2658,10 @@ async def api_capabilities(request: Request):
                 "entities_near": {
                     "args": {"lat": "float", "lng": "float", "radius_km": "float (default 50)", "entity_types": "list[str] (optional)", "limit": "int (default 25)"},
                     "description": "Compact proximity search around a point across selected layers.",
+                },
+                "find_cameras": {
+                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 10)", "query": "str (optional)", "limit": "int (default 8)"},
+                    "description": "Nearest public cameras to a point, by distance, from the camera DB (layer on or off).",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},
