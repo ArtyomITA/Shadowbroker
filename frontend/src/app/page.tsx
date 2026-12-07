@@ -565,14 +565,15 @@ function DashboardCore() {
     [],
   );
 
-  const stylesList = ['DEFAULT', 'SATELLITE'];
-
   const cycleStyle = () => {
     setActiveStyle((prev) => {
-      const idx = stylesList.indexOf(prev);
-      const next = stylesList[(idx + 1) % stylesList.length] as MapStyle;
-      // Auto-toggle High-Res Satellite layer with SATELLITE style
-      setActiveLayers((l) => ({ ...l, highres_satellite: next === 'SATELLITE' }));
+      const order: MapStyle[] = ['DEFAULT', 'SATELLITE', 'OSM'];
+      const idx = order.indexOf(prev);
+      const next = order[(idx + 1) % order.length];
+      setActiveLayers((l) => ({
+        ...l,
+        highres_satellite: next === 'SATELLITE',
+      }));
       return next;
     });
   };
@@ -691,6 +692,7 @@ function DashboardCore() {
         <ErrorBoundary name="Map">
           <MaplibreViewer
             activeLayers={firstPaintActiveLayers}
+            activeStyle={activeStyle}
             activeFilters={activeFilters}
             effects={memoizedEffects}
             onEntityClick={setSelectedEntity}
