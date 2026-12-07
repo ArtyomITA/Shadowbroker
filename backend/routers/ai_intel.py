@@ -2561,10 +2561,8 @@ async def api_capabilities(request: Request):
                 "command_queue": "memory_only",
                 "task_queue": "memory_only",
                 "watch_registry": "sqlite_persistent",
-                "mission_workspace": "sqlite_persistent",
-                "mission_resume": "operator_controlled",
                 "notes": [
-                    "Restarting the backend drops in-memory channel state and pending channel tasks. Saved watch definitions, pause state, latest triggers, and mission records survive; model runs require explicit resume.",
+                    "Restarting the backend drops in-memory channel state and pending channel tasks. Saved watch definitions, pause state, and latest triggers survive a restart.",
                     "This channel is currently a singleton process-local integration, not a multi-agent durable broker.",
                 ],
             },
@@ -2972,8 +2970,6 @@ def _connect_info_metadata(settings) -> dict:
                 "command_queue": "memory_only",
                 "task_queue": "memory_only",
                 "watch_registry": "sqlite_persistent",
-                "mission_workspace": "sqlite_persistent",
-                "mission_resume": "operator_controlled",
             },
         },
         "connection_modes": {
