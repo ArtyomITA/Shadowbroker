@@ -61,11 +61,13 @@ describe('proxy LAN mode', () => {
     vi.restoreAllMocks();
   });
 
-  it('injects the env admin key for same-origin requests outside LAN mode', async () => {
+  // SB1 (upstream 1a574e5): the proxy no longer hands out the env ADMIN_KEY at all; only a
+  // signed-in session or a presented key is forwarded. Our loopback trust lives in the backend.
+  it('never injects the env admin key, even outside LAN mode', async () => {
     delete process.env.SHADOWBROKER_LAN_MODE;
     const fetchMock = upstreamOk();
     await dashboardGet();
-    expect(forwardedAdminKey(fetchMock)).toBe(ADMIN_KEY);
+    expect(forwardedAdminKey(fetchMock)).toBeNull();
   });
 
   it('withholds the env admin key from browsers that have not signed in', async () => {
