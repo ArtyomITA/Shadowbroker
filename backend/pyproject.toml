@@ -20,6 +20,7 @@ dependencies = [
     "httpx==0.28.1",
     "playwright==1.64.0",
     "playwright-stealth==1.0.6",
+    "setuptools<81",  # playwright-stealth 1.0.6 importa pkg_resources, che il venv non ha senza setuptools
     "pydantic==2.13.3",
     "pydantic-settings==2.8.1",
     "pystac-client==0.8.6",

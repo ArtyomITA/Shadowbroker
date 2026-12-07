@@ -32,6 +32,22 @@ _HEALTH_DATA_KEYS: tuple[str, ...] = (
 )
 
 
+# Sorgente SLO -> layer che la accende (le altre sorgenti non hanno layer).
+_SLO_LAYERS: dict[str, tuple[str, ...]] = {
+    "firms_fires": ("firms",),
+    "uap_sightings": ("uap_sightings",),
+    "wastewater": ("wastewater",),
+    "volcanoes": ("volcanoes",),
+    "earthquakes": ("earthquakes",),
+    "weather_alerts": ("weather_alerts",),
+    "satellites": ("satellites",),
+    "commercial_flights": ("flights",),
+    "military_flights": ("military",),
+    "private_jets": ("jets", "private"),
+    "liveuamap": ("global_incidents",),
+}
+
+
 def _health_data_snapshot() -> dict:
     from services.fetchers._store import get_latest_data_subset_refs
     from services.slo import SLO_REGISTRY
@@ -85,6 +101,14 @@ async def health_check(request: Request):
     last = d.get("last_updated")
     timestamps = get_source_timestamps_snapshot()
     slo_statuses = compute_all_statuses(d, timestamps)
+    # Un layer spento lato server non e' un guasto: la sorgente non viene
+    # scaricata per scelta (es. firms e' spento di fabbrica), quindi niente
+    # rosso "never_fetched" che porterebbe l'intero /api/health a "error".
+    from services.fetchers._store import is_any_active
+    for _src, _layers in _SLO_LAYERS.items():
+        _st = slo_statuses.get(_src)
+        if _st and _st.get("status") != "green" and not is_any_active(*_layers):
+            slo_statuses[_src] = {**_st, "status": "off", "layer_off": True}
     slo_summary = summarise_statuses(slo_statuses)
     # Top-level status reflects worst SLO result — "degraded" if any
     # yellow, "error" if any red, "ok" otherwise. This is the single

@@ -112,7 +112,8 @@ SLO_REGISTRY: Dict[str, SLO] = {
         description="NWS weather alerts",
     ),
     "volcanoes": SLO(
-        max_age_s=12 * _HOUR,
+        # Elenco statico (Holocene): caricato all'avvio, nessun job lo rinfresca.
+        max_age_s=7 * _DAY,
         description="Smithsonian GVP volcanic activity",
     ),
     # --- news / OSINT feeds ---
