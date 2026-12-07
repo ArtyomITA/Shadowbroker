@@ -114,7 +114,7 @@ def list_daily_ids(*, newest_first: bool = True, limit: int | None = None) -> li
 # Vergilius: la vista micro rilegge e riparsa gli stessi JSON giornalieri una volta
 # per regione (N+1, 10 s di CPU ogni 5 min che tenevano il GIL e fermavano il
 # backend, py-spy 7 dic). Cache per (file, mtime, dimensione). L'oggetto restituito
-# e' CONDIVISO: chi lo modifica ne fa prima una copia (vedi upsert_from_heatmap).
+# e' CONDIVISO: chi lo modifica ne fa prima una copia (vedi capture_daily_readings in micro_rolling.py).
 _DAILY_CACHE: dict[str, tuple[int, int, "DailySnapshot"]] = {}
 _DAILY_CACHE_MAX = 64
 
