@@ -161,6 +161,9 @@ VIEW_COMMANDS = frozenset({
     "map_focus",
     "set_layers",
     "highlight",
+    # Port 7598af7: apre il dossier di una notizia GIA' nel feed. Solo vista:
+    # non naviga mai verso un indirizzo scelto dall'agente.
+    "show_article",
 })
 
 
@@ -2022,6 +2025,40 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             "ttl_seconds": max(10, min(600, int(args.get("ttl_seconds") or 120))),
         })
         return {"ok": True, "data": {"dispatched": True, "count": len(puliti)}}
+
+    if cmd == "show_article":
+        # Port di upstream 7598af7, adattato: comando di VISTA (ogni tier), come
+        # map_focus. Risolve solo notizie presenti nel feed; mai un URL libero.
+        from services.fetchers._store import get_latest_data_subset_refs
+        from routers.ai_intel import push_agent_action
+
+        query = str(args.get("query") or "").strip()[:200].lower()
+        url = str(args.get("url") or "").strip()[:2048]
+        if not query and not url:
+            return {"ok": False, "detail": "query or url required"}
+        rows = [r for r in (get_latest_data_subset_refs("news").get("news") or []) if isinstance(r, dict)]
+
+        def _titolo(row):
+            return str(row.get("title") or "").strip().lower()
+
+        def _link(row):
+            return str(row.get("link") or row.get("url") or "").strip()
+
+        if url:
+            article = next((r for r in rows if _link(r) == url), None)
+        else:
+            article = next((r for r in rows if _titolo(r) == query), None)
+            if article is None:
+                words = query.split()
+                article = next(
+                    (r for r in rows if all(w in _titolo(r) + " " + str(r.get("summary") or "").lower() for w in words)),
+                    None,
+                )
+        if article is None:
+            return {"ok": False, "detail": "article not found in current news"}
+        reference = {"query": str(article.get("title") or ""), "url": _link(article)}
+        push_agent_action({"action": "open_article", "source": "show_article", "article": reference})
+        return {"ok": True, "data": {"queued": True, "displayed": False, "article": reference, "delivery": "best_effort_dashboard_poll"}}
 
     if cmd == "sar_watch_anomaly":
         from services.sar.sar_config import openclaw_enabled as _sar_openclaw_enabled

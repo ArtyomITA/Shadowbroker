@@ -17,6 +17,7 @@
 
 import { useEffect, useRef, useCallback } from 'react';
 import { API_BASE } from '@/lib/api';
+import type { ArticleReference } from '@/lib/newsArticles';
 
 export interface HighlightPoint {
   id?: string;
@@ -46,6 +47,8 @@ interface AgentAction {
   // highlight
   points?: HighlightPoint[];
   ttl_seconds?: number;
+  // open_article (port 7598af7)
+  article?: ArticleReference;
 }
 
 const LONG_POLL_MS = 20_000;
@@ -64,6 +67,8 @@ const REPLAY_RECENT_S = 90;
  *   selection from before the agent touched it.
  * @param onHighlight — agent wants to mark specific entities. An empty array
  *   clears the marks.
+ * @param onOpenArticle — agent wants to open the dossier of a news item that is
+ *   already in the feed (never an arbitrary URL).
  */
 export function useAgentActions(
   onShowImage: (coords: { lat: number; lng: number }) => void,
@@ -71,6 +76,7 @@ export function useAgentActions(
   enabled = true,
   onSetLayers?: (change: { on: string[]; off: string[]; solo: boolean; reset: boolean }) => void,
   onHighlight?: (points: HighlightPoint[], ttlSeconds: number) => void,
+  onOpenArticle?: (article: ArticleReference) => void,
 ) {
   const onShowImageRef = useRef(onShowImage);
   onShowImageRef.current = onShowImage;
@@ -80,6 +86,8 @@ export function useAgentActions(
   onSetLayersRef.current = onSetLayers;
   const onHighlightRef = useRef(onHighlight);
   onHighlightRef.current = onHighlight;
+  const onOpenArticleRef = useRef(onOpenArticle);
+  onOpenArticleRef.current = onOpenArticle;
 
   const cursorRef = useRef(-1);
 
@@ -106,6 +114,8 @@ export function useAgentActions(
         });
       } else if (action.action === 'highlight') {
         onHighlightRef.current?.(action.points ?? [], action.ttl_seconds ?? 120);
+      } else if (action.action === 'open_article' && action.article && typeof action.article === 'object') {
+        onOpenArticleRef.current?.(action.article);
       }
     }
   }, []);

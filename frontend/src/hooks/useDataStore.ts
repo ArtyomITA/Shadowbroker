@@ -184,6 +184,12 @@ export function setBackendStatus(next: BackendStatus) {
   for (const fn of statusListeners) fn();
 }
 
+/** Pure synchronous read of one store value without subscribing
+ *  (agent actions resolve news items against the loaded feed). */
+export function readDataKey(key: string): unknown {
+  return store[key];
+}
+
 // ── Read API (hooks) ─────────────────────────────────────────────────────
 
 /** Subscribe to a single data key.  Component only re-renders when that key's

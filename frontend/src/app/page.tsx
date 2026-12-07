@@ -54,6 +54,7 @@ import { useReverseGeocode } from '@/hooks/useReverseGeocode';
 import { useRegionDossier } from '@/hooks/useRegionDossier';
 import { useGtDossier } from '@/hooks/useGtDossier';
 import { useAgentActions } from '@/hooks/useAgentActions';
+import { findNewsArticle } from '@/lib/newsArticles';
 import { AGENT_LAYER_KEYS, AGENT_LAYER_ALWAYS } from '@/lib/agentLayerMap';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -631,6 +632,10 @@ function DashboardCore() {
     secondaryBootReady,
     handleAgentSetLayers,
     handleAgentHighlight,
+    (reference) => {
+      const article = findNewsArticle(reference);
+      if (article) setSelectedEntity({ id: article.id, type: 'news', name: article.title });
+    },
   );
 
   // Eavesdrop Mode State

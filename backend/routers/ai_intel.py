@@ -1705,7 +1705,7 @@ async def agent_tool_manifest(request: Request):
     from services.config import get_settings
 
     access_tier = str(get_settings().OPENCLAW_ACCESS_TIER or "restricted").strip().lower()
-    # View commands (map_focus, set_layers, highlight) only change what the operator is
+    # View commands (map_focus, set_layers, highlight, show_article) only change what the operator is
     # looking at, so they are granted on both tiers — list them, or an agent that reads
     # this manifest never learns they exist.
     available_commands = (
@@ -2413,6 +2413,18 @@ async def agent_tool_manifest(request: Request):
                 },
             },
             {
+                "name": "show_article",
+                "type": "view",
+                "description": "Open the dossier of a news item already in the feed (match by exact link or by title words). "
+                               "View-only: allowed on the restricted tier. queued=true means requested, not confirmed displayed; "
+                               "the dashboard must be open. Never opens an arbitrary URL.",
+                "parameters": {
+                    "query": {"type": "string", "required": False, "description": "Article title or topic words"},
+                    "url": {"type": "string", "required": False, "description": "Exact source link of an item from search_news"},
+                },
+                "returns": "{queued: true, displayed: false, article: {query, url}, delivery: 'best_effort_dashboard_poll'}",
+            },
+            {
                 "name": "sar_focus_aoi",
                 "type": "write",
                 "description": "Move the operator map to a SAR AOI center and optionally open its details.",
@@ -2746,6 +2758,11 @@ async def api_capabilities(request: Request):
                     "description": "Show Copernicus Sentinel Hub imagery (requires user's CDSE credentials). "
                                    "Falls back to free Sentinel-2 STAC. Presets: TRUE-COLOR (visible), "
                                    "FALSE-COLOR (vegetation), NDVI (plant health), MOISTURE-INDEX (water stress).",
+                },
+                "show_article": {
+                    "args": {"query": "str (optional)", "url": "str (optional, exact link of a feed item)"},
+                    "description": "Open the dossier of a news item already in the feed. View-only (any tier); "
+                                   "queued=true is not confirmation that it is displayed.",
                 },
             },
         },
