@@ -56,6 +56,7 @@ import { useRegionDossier } from '@/hooks/useRegionDossier';
 import { useGtDossier } from '@/hooks/useGtDossier';
 import { useAgentActions } from '@/hooks/useAgentActions';
 import { useViewStatePush } from '@/hooks/useViewStatePush';
+import { entityInLiveData } from '@/lib/viewStateSnapshot';
 import { findNewsArticle } from '@/lib/newsArticles';
 import { AGENT_LAYER_KEYS, AGENT_LAYER_ALWAYS } from '@/lib/agentLayerMap';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
@@ -668,6 +669,12 @@ function DashboardCore() {
       const article = findNewsArticle(reference);
       if (article) setSelectedEntity({ id: article.id, type: 'news', name: article.title });
     },
+    // Vergilius (scheda 60): the backend already resolved the entity; open its
+    // card only if this browser still has it in the live data.
+    (entity) => {
+      if (entityInLiveData(entity)) setSelectedEntity({ id: entity.id, type: entity.type, name: entity.name });
+    },
+    () => setSelectedEntity(null),
   );
   // Vergilius (scheda 60): tell the backend what the operator is looking at.
   useViewStatePush(selectedEntity, activeLayers, secondaryBootReady);

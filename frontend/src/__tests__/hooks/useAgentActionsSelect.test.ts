@@ -41,6 +41,25 @@ describe('useAgentActions — area and selection', () => {
     expect(onFlyTo.mock.calls[0][0]).toEqual({ lat: 43.8, lng: 34.6, zoom: 6, bounds: [27.5, 40.9, 41.8, 46.8] });
     expect(onFlyTo.mock.calls[1][0]).not.toHaveProperty('bounds');
   });
+
+  it('select_entity and clear_selection call their callbacks', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockActions([
+        { action: 'select_entity', id: '4b1814', type: 'flight', name: 'SWR12' },
+        { action: 'select_entity', type: 'flight' },
+        { action: 'clear_selection' },
+      ]),
+    );
+    const onSelect = vi.fn();
+    const onClear = vi.fn();
+    renderHook(() =>
+      useAgentActions(vi.fn(), vi.fn(), true, undefined, undefined, undefined, onSelect, onClear),
+    );
+    await waitFor(() => expect(onClear).toHaveBeenCalledTimes(1));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith({ id: '4b1814', type: 'flight', name: 'SWR12' });
+  });
 });
 
 describe('view state snapshot', () => {

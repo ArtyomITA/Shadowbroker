@@ -168,7 +168,27 @@ VIEW_COMMANDS = frozenset({
     # Port 7598af7: apre il dossier di una notizia GIA' nel feed. Solo vista:
     # non naviga mai verso un indirizzo scelto dall'agente.
     "show_article",
+    # Vergilius (scheda 60): open/close the card of an aircraft or ship that the
+    # backend has resolved in the live data. Never replayed to a new window.
+    "select_entity",
+    "clear_selection",
 })
+
+
+# Vergilius (scheda 60): live-data layer -> selection type the dashboard knows
+# (findSelectedEntity in geoJSONBuilders.ts). Upstream used the layer names,
+# which open nothing on our map.
+SELECTABLE_LAYER_TYPES = {
+    "commercial_flights": "flight",
+    "flights": "flight",
+    "private_flights": "private_flight",
+    "military_flights": "military_flight",
+    "private_jets": "private_jet",
+    "tracked_flights": "tracked_flight",
+    "ships": "ship",
+}
+_SELECT_REPEAT_S = 30.0
+_last_selection: dict[str, float] = {}
 
 
 def _map_focus_bounds(lat: float, lng: float, args: dict) -> list[float] | str:
@@ -203,6 +223,57 @@ def _map_focus_bounds(lat: float, lng: float, args: dict) -> list[float] | str:
         round(min(180.0, lng + dlng), 4),
         round(min(90.0, lat + dlat), 4),
     ]
+
+
+def _select_entity(args: dict) -> dict:
+    """Resolve an aircraft/ship in the live data, then queue `select_entity`."""
+    import re
+    import time
+
+    from services.telemetry import find_entity
+
+    ident = str(args.get("id") or "").strip()[:40]
+    query = str(args.get("query") or "").strip()[:80]
+    hint = str(args.get("layer") or "").strip().lower()[:40]
+    if not ident and not query:
+        return {"ok": False, "detail": "select_entity requires id (icao24 or mmsi) or query"}
+    ship_hint = hint in {"ships", "ship", "vessel", "maritime"}
+    lookups: list[dict] = []
+    if ident:
+        if not ship_hint:
+            lookups.append({"icao24": ident.lower()})
+        if ident.isdigit():
+            lookups.append({"mmsi": ident})
+    else:
+        lookups.append({"query": query, "entity_type": "ship" if ship_hint else ""})
+    best = None
+    for lookup in lookups:
+        found = find_entity(limit=5, **lookup)
+        for item in found.get("results") or []:
+            if SELECTABLE_LAYER_TYPES.get(str(item.get("source_layer") or item.get("layer") or "")):
+                best = item
+                break
+        if best:
+            break
+    if not best:
+        return {"ok": False, "detail": "no aircraft or ship with that id/name in the live data now"}
+    layer = str(best.get("source_layer") or best.get("layer") or "")
+    sel_type = SELECTABLE_LAYER_TYPES[layer]
+    # Exactly as in the live data: the dashboard matches icao24 with ===.
+    sel_id = str((best.get("mmsi") if sel_type == "ship" else best.get("icao24")) or "").strip()
+    if not sel_id:
+        return {"ok": False, "detail": "entity found but it has no icao24/mmsi to select"}
+    name = re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", str(best.get("label") or best.get("callsign") or best.get("name") or "")).strip()[:60]
+    entity = {"id": sel_id, "type": sel_type, "name": name, "layer": layer, "lat": best.get("lat"), "lng": best.get("lng")}
+    key = f"{sel_type}:{sel_id}"
+    now = time.time()
+    if now - _last_selection.get(key, 0.0) < _SELECT_REPEAT_S:
+        return {"ok": True, "data": {"queued": False, "already_requested": True, "displayed": False, "entity": entity}}
+    _last_selection.clear()
+    _last_selection[key] = now
+    from routers.ai_intel import push_agent_action
+    push_agent_action({"action": "select_entity", "source": "select_entity", "id": sel_id, "type": sel_type, "name": name})
+    return {"ok": True, "data": {"queued": True, "displayed": False, "entity": entity, "delivery": "best_effort_dashboard_poll"}}
 
 
 def allowed_commands(access_tier: str) -> frozenset[str]:
@@ -2145,6 +2216,15 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
     if cmd == "get_view_state":
         from services.view_state import read_snapshot
         return read_snapshot()
+
+    if cmd == "select_entity":
+        return _select_entity(args)
+
+    if cmd == "clear_selection":
+        from routers.ai_intel import push_agent_action
+        push_agent_action({"action": "clear_selection", "source": "clear_selection"})
+        _last_selection.clear()
+        return {"ok": True, "data": {"queued": True, "displayed": False}}
 
     if cmd == "sar_watch_anomaly":
         from services.sar.sar_config import openclaw_enabled as _sar_openclaw_enabled

@@ -2565,6 +2565,25 @@ async def agent_tool_manifest(request: Request):
                 },
             },
             {
+                "name": "select_entity",
+                "type": "view",
+                "description": "Open the dashboard card of an aircraft or ship that is in the live data (resolved by the "
+                               "backend: ok=false if it does not exist). View-only: allowed on the restricted tier. "
+                               "queued=true means requested, not confirmed displayed.",
+                "parameters": {
+                    "id": {"type": "string", "required": False, "description": "icao24 (aircraft) or MMSI (ship)"},
+                    "layer": {"type": "string", "required": False, "description": "Optional hint: a flight layer or ships"},
+                    "query": {"type": "string", "required": False, "description": "Callsign, registration or ship name"},
+                },
+                "returns": "{queued: true, displayed: false, entity: {id, type, name, layer, lat, lng}}",
+            },
+            {
+                "name": "clear_selection",
+                "type": "view",
+                "description": "Close the entity card the operator has open. View-only: allowed on the restricted tier.",
+                "parameters": {},
+            },
+            {
                 "name": "get_view_state",
                 "type": "read",
                 "description": "What the operator is looking at on the dashboard map: view bounds, center, zoom, "
@@ -2950,6 +2969,11 @@ async def api_capabilities(request: Request):
                     "description": "Open the dossier of a news item already in the feed. View-only (any tier); "
                                    "queued=true is not confirmation that it is displayed.",
                 },
+                "select_entity": {
+                    "args": {"id": "str (icao24 or mmsi, optional)", "layer": "str (optional)", "query": "str (optional)"},
+                    "description": "Open the card of an aircraft or ship in the live data. View-only (any tier).",
+                },
+                "clear_selection": {"args": {}, "description": "Close the open entity card. View-only (any tier)."},
                 "get_view_state": {
                     "args": {},
                     "description": "What the operator is looking at on the map (bounds, zoom, selection, counts, layers on).",
@@ -3944,3 +3968,4 @@ async def list_analysis_zones(request: Request) -> dict:
     from services.analysis_zone_store import list_zones
 
     return {"ok": True, "zones": list_zones()}
+

@@ -10,7 +10,11 @@ import pytest
 
 from services import view_state
 from services.openclaw_channel import (
+    CommandChannel,
     READ_COMMANDS,
+    SELECTABLE_LAYER_TYPES,
+    VIEW_COMMANDS,
+    WRITE_COMMANDS,
     _dispatch_command,
 )
 
@@ -18,9 +22,11 @@ from services.openclaw_channel import (
 @pytest.fixture
 def queued(monkeypatch):
     import routers.ai_intel as router
+    import services.openclaw_channel as channel
 
     items = []
     monkeypatch.setattr(router, "push_agent_action", items.append)
+    channel._last_selection.clear()
     view_state._reset_for_tests()
     yield items
     view_state._reset_for_tests()
@@ -130,3 +136,78 @@ def test_view_state_endpoint(queued):
     assert client.post("/api/ai/view-state", content=b'{"view": 1}').status_code == 422
     foreign = client.post("/api/ai/view-state", content=json.dumps(SNAP), headers={"Origin": "https://evil.example"})
     assert foreign.status_code == 403
+
+
+# ── select_entity / clear_selection ────────────────────────────────────────
+
+@pytest.fixture
+def live(monkeypatch):
+    import services.telemetry as telemetry
+
+    calls = []
+
+    def fake_find_entity(**kwargs):
+        calls.append(kwargs)
+        if kwargs.get("icao24") == "4b1814":
+            return {"results": [{"source_layer": "commercial_flights", "icao24": "4b1814", "callsign": "SWR12",
+                                 "label": "SWR12\r\n", "lat": 47.4, "lng": 8.5}]}
+        if kwargs.get("mmsi") == "273000000" or kwargs.get("query") == "Akademik":
+            return {"results": [{"source_layer": "ships", "mmsi": 273000000, "name": "AKADEMIK", "label": "AKADEMIK",
+                                 "lat": 44.0, "lng": 33.0}]}
+        if kwargs.get("query") == "quake":
+            return {"results": [{"source_layer": "earthquakes", "id": "q1"}]}
+        return {"results": []}
+
+    monkeypatch.setattr(telemetry, "find_entity", fake_find_entity)
+    return calls
+
+
+def test_select_aircraft_queues_our_selection_type(queued, live):
+    result = _dispatch_command("select_entity", {"id": "4B1814"})
+    assert result["ok"] is True and result["data"]["queued"] is True and result["data"]["displayed"] is False
+    assert queued == [{"action": "select_entity", "source": "select_entity", "id": "4b1814", "type": "flight", "name": "SWR12"}]
+
+
+def test_select_ship_by_mmsi_and_by_name(queued, live):
+    assert _dispatch_command("select_entity", {"id": "273000000", "layer": "ships"})["data"]["entity"]["type"] == "ship"
+    assert queued[-1]["id"] == "273000000"
+    import services.openclaw_channel as channel
+    channel._last_selection.clear()
+    assert _dispatch_command("select_entity", {"query": "Akademik"})["data"]["entity"]["id"] == "273000000"
+
+
+def test_select_same_entity_twice_in_30s_queues_once(queued, live):
+    _dispatch_command("select_entity", {"id": "4b1814"})
+    again = _dispatch_command("select_entity", {"id": "4b1814"})
+    assert again["ok"] is True and again["data"]["already_requested"] is True
+    assert len(queued) == 1
+
+
+@pytest.mark.parametrize("args", [{}, {"id": "ffffff"}, {"query": "quake"}])
+def test_select_unknown_or_unselectable_is_not_queued(queued, live, args):
+    assert _dispatch_command("select_entity", args)["ok"] is False
+    assert queued == []
+
+
+def test_clear_selection(queued):
+    assert _dispatch_command("clear_selection", {})["ok"] is True
+    assert queued == [{"action": "clear_selection", "source": "clear_selection"}]
+
+
+def test_selection_types_match_the_dashboard():
+    # findSelectedEntity (frontend/src/components/map/geoJSONBuilders.ts) knows these.
+    assert set(SELECTABLE_LAYER_TYPES.values()) <= {
+        "flight", "private_flight", "military_flight", "private_jet", "tracked_flight", "ship", "uav",
+    }
+
+
+def test_tiers_and_replay(queued):
+    import routers.ai_intel as router
+
+    for cmd in ("select_entity", "clear_selection"):
+        assert cmd in VIEW_COMMANDS and cmd not in WRITE_COMMANDS
+    assert "get_view_state" in READ_COMMANDS
+    # A window born later must not reopen an old card.
+    assert "select_entity" not in router._REPLAY_VIEW_ACTIONS
+    result = CommandChannel().submit_command("clear_selection", {}, access_tier="restricted")
+    assert result.get("ok") is not False, result

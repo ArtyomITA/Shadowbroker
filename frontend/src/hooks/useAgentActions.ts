@@ -13,6 +13,8 @@
  *   - `highlight`   drop transient markers on specific entities.
  *   - `fly_to` may carry `bounds` [w, s, e, n]: frame an area (map_focus with
  *     radius_km/bounds) instead of a guessed zoom.
+ *   - `select_entity` / `clear_selection`  open or close the card of an
+ *     aircraft or ship the backend has already resolved in the live data.
  *   - The request stays open for up to 20 seconds and returns immediately when
  *     an action arrives, so delivery no longer waits for a timer tick.
  */
@@ -52,6 +54,16 @@ interface AgentAction {
   ttl_seconds?: number;
   // open_article (port 7598af7)
   article?: ArticleReference;
+  // select_entity: id/type are our selection types (findSelectedEntity)
+  id?: string;
+  type?: string;
+  name?: string;
+}
+
+export interface AgentEntitySelection {
+  id: string;
+  type: string;
+  name?: string;
 }
 
 function validBounds(value: unknown): value is [number, number, number, number] {
@@ -76,6 +88,8 @@ const REPLAY_RECENT_S = 90;
  *   clears the marks.
  * @param onOpenArticle — agent wants to open the dossier of a news item that is
  *   already in the feed (never an arbitrary URL).
+ * @param onSelectEntity — agent wants to open the card of an aircraft or ship.
+ * @param onClearSelection — agent wants to close the open card.
  */
 export function useAgentActions(
   onShowImage: (coords: { lat: number; lng: number }) => void,
@@ -84,6 +98,8 @@ export function useAgentActions(
   onSetLayers?: (change: { on: string[]; off: string[]; solo: boolean; reset: boolean }) => void,
   onHighlight?: (points: HighlightPoint[], ttlSeconds: number) => void,
   onOpenArticle?: (article: ArticleReference) => void,
+  onSelectEntity?: (entity: AgentEntitySelection) => void,
+  onClearSelection?: () => void,
 ) {
   const onShowImageRef = useRef(onShowImage);
   onShowImageRef.current = onShowImage;
@@ -95,6 +111,10 @@ export function useAgentActions(
   onHighlightRef.current = onHighlight;
   const onOpenArticleRef = useRef(onOpenArticle);
   onOpenArticleRef.current = onOpenArticle;
+  const onSelectEntityRef = useRef(onSelectEntity);
+  onSelectEntityRef.current = onSelectEntity;
+  const onClearSelectionRef = useRef(onClearSelection);
+  onClearSelectionRef.current = onClearSelection;
 
   const cursorRef = useRef(-1);
 
@@ -124,6 +144,10 @@ export function useAgentActions(
         onHighlightRef.current?.(action.points ?? [], action.ttl_seconds ?? 120);
       } else if (action.action === 'open_article' && action.article && typeof action.article === 'object') {
         onOpenArticleRef.current?.(action.article);
+      } else if (action.action === 'select_entity' && action.id && action.type) {
+        onSelectEntityRef.current?.({ id: String(action.id), type: String(action.type), name: action.name });
+      } else if (action.action === 'clear_selection') {
+        onClearSelectionRef.current?.();
       }
     }
   }, []);
