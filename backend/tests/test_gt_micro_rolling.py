@@ -119,3 +119,26 @@ def test_route_query_micro_intent() -> None:
 
     plan = route_query("Show GT rolling 3 day average and ignition regions")
     assert plan["recommended"]["cmd"] == "gt_micro_rolling"
+
+def test_load_daily_cache_follows_the_file_and_capture_does_not_mutate_it(daily_store, monkeypatch):
+    """Vergilius: load_daily tiene in cache per (mtime, size); la copia protegge la cache."""
+    from analytics import daily_store as ds
+
+    today = date(2026, 12, 7)
+    _save_day(today, "ukraine", 0.40)
+    first = ds.load_daily(today)
+    assert first is not None and ds.load_daily(today) is first  # secondo giro: stesso oggetto
+
+    calls = []
+    real_loads = ds.json.loads
+    monkeypatch.setattr(ds.json, "loads", lambda *a, **k: calls.append(1) or real_loads(*a, **k))
+    assert ds.load_daily(today) is first and calls == []  # nessun nuovo parse
+
+    _save_day(today, "ukraine", 0.90)  # file cambiato: la cache non deve servire il vecchio
+    second = ds.load_daily(today)
+    assert second is not first and second.regions["ukraine"].peak_score == 0.90
+
+    cached_before = ds.load_daily(today).regions["ukraine"].peak_score
+    capture_daily_readings(_seed_engine(), when=today)
+    # la cache e' stata invalidata dal salvataggio, ma la copia non ha toccato l'oggetto condiviso
+    assert second.regions["ukraine"].peak_score == cached_before

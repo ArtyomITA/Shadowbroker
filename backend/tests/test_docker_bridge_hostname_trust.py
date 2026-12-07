@@ -76,6 +76,24 @@ class TestResolveTrustedBridgeIps:
         from auth import _DOCKER_BRIDGE_TRUST_CACHE
         _DOCKER_BRIDGE_TRUST_CACHE["ips"] = frozenset()
         _DOCKER_BRIDGE_TRUST_CACHE["expires"] = 0.0
+        # Vergilius: queste prove simulano un contenitore Docker.
+        self._docker = patch("auth._bridge_dns_applicable", return_value=True)
+        self._docker.start()
+
+    def teardown_method(self):
+        self._docker.stop()
+
+    def test_outside_docker_never_touches_dns(self):
+        from auth import _resolve_trusted_bridge_ips
+
+        self._docker.stop()
+        try:
+            with patch("auth._bridge_dns_applicable", return_value=False), patch(
+                "socket.gethostbyname_ex", side_effect=AssertionError("DNS must not run")
+            ):
+                assert _resolve_trusted_bridge_ips() == frozenset()
+        finally:
+            self._docker.start()
 
     def test_resolves_configured_hostnames(self):
         from auth import _resolve_trusted_bridge_ips

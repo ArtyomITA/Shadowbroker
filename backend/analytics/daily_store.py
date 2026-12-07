@@ -111,19 +111,37 @@ def list_daily_ids(*, newest_first: bool = True, limit: int | None = None) -> li
     return ids
 
 
+# Vergilius: la vista micro rilegge e riparsa gli stessi JSON giornalieri una volta
+# per regione (N+1, 10 s di CPU ogni 5 min che tenevano il GIL e fermavano il
+# backend, py-spy 7 dic). Cache per (file, mtime, dimensione). L'oggetto restituito
+# e' CONDIVISO: chi lo modifica ne fa prima una copia (vedi upsert_from_heatmap).
+_DAILY_CACHE: dict[str, tuple[int, int, "DailySnapshot"]] = {}
+_DAILY_CACHE_MAX = 64
+
+
 def load_daily(day: date | str | None = None) -> DailySnapshot | None:
     day_id = date_id(day) if day is not None else date_id()
     path = _daily_path(day_id)
-    if not path.is_file():
+    try:
+        stat = path.stat()
+    except OSError:
         return None
+    key = str(path)
+    cached = _DAILY_CACHE.get(key)
+    if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+        return cached[2]
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             return None
-        return DailySnapshot.from_dict(raw)
+        snapshot = DailySnapshot.from_dict(raw)
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         logger.exception("Failed to load GT daily reading %s", day_id)
         return None
+    if len(_DAILY_CACHE) >= _DAILY_CACHE_MAX:
+        _DAILY_CACHE.pop(next(iter(_DAILY_CACHE)), None)
+    _DAILY_CACHE[key] = (stat.st_mtime_ns, stat.st_size, snapshot)
+    return snapshot
 
 
 def save_daily(snapshot: DailySnapshot) -> None:

@@ -3271,7 +3271,8 @@ async def channel_submit_command(request: Request, body: ChannelCommand):
     from services.openclaw_channel import channel
 
     access_tier = str(get_settings().OPENCLAW_ACCESS_TIER or "restricted").strip().lower()
-    result = channel.submit_command(body.cmd, body.args, access_tier)
+    # Vergilius: i comandi fanno I/O (DB, rete); nel loop bloccavano ogni altra richiesta.
+    result = await asyncio.to_thread(channel.submit_command, body.cmd, body.args, access_tier)
 
     if not result.get("ok"):
         raise HTTPException(status_code=403 if "requires full" in str(result.get("detail", "")) else 400,
@@ -3295,7 +3296,7 @@ async def channel_submit_batch(request: Request, body: ChannelBatchRequest):
 
     access_tier = str(get_settings().OPENCLAW_ACCESS_TIER or "restricted").strip().lower()
     batch = [{"cmd": c.cmd, "args": c.args} for c in body.commands]
-    result = channel.submit_batch(batch, access_tier)
+    result = await asyncio.to_thread(channel.submit_batch, batch, access_tier)
 
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("detail", "batch failed"))

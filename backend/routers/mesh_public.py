@@ -5,6 +5,7 @@ import json as json_mod
 import logging
 import math
 import secrets
+import threading
 import time
 from typing import Any
 
@@ -1484,9 +1485,27 @@ def _submit_gate_message_envelope(request: Request, gate_id: str, body: dict[str
 # ─── Infonet Endpoints ───────────────────────────────────────────────────
 
 
+_INFONET_STATUS_LOCK = threading.Lock()
+
+
 @router.get("/api/mesh/infonet/status")
 @limiter.limit("30/minute")
 async def infonet_status(request: Request, verify_signatures: bool = False):
+    """Infonet metadata (see _infonet_status_sync).
+
+    Vergilius: il corpo riscrive lo stato di firma/manifest su disco (fsync) a ogni
+    chiamata; nel loop fermava il backend 5-20 s (py-spy 7 dic). Ora gira in un thread,
+    una chiamata alla volta come prima.
+    """
+
+    def _serialised():
+        with _INFONET_STATUS_LOCK:
+            return _infonet_status_sync(request, verify_signatures)
+
+    return await asyncio.to_thread(_serialised)
+
+
+def _infonet_status_sync(request: Request, verify_signatures: bool = False):
     """Get Infonet metadata — event counts, head hash, chain size.
 
     The ``verify_signatures`` query parameter is honored ONLY when the

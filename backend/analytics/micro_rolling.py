@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -108,7 +109,9 @@ def capture_daily_readings(
     day_key = date_id(day)
     captured_at = utc_now_iso()
     heatmap = engine.get_risk_heatmap()
-    existing = load_daily(day) or DailySnapshot(date=day_key, regions={})
+    # copia: load_daily restituisce un oggetto in cache, condiviso con le letture
+    loaded = load_daily(day)
+    existing = copy.deepcopy(loaded) if loaded is not None else DailySnapshot(date=day_key, regions={})
 
     updated = 0
     for feature in heatmap.get("features") or []:

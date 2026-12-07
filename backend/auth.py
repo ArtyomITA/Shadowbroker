@@ -335,6 +335,20 @@ def _trusted_bridge_frontend_hostnames() -> list[str]:
     return [h.strip() for h in raw.split(",") if h.strip()]
 
 
+def _bridge_dns_applicable() -> bool:
+    """False fuori da Docker quando l'operatore non ha scelto nomi di frontend.
+
+    Vergilius: senza contenitore i nomi "frontend" non esistono e
+    gethostbyname_ex blocca il loop di eventi 2-9 s ogni 30 s (rate limiter,
+    py-spy 7 dic). Nessun peer fidato = stesso esito fail-closed di "DNS non risolve".
+    """
+    return bool(
+        os.environ.get("SHADOWBROKER_TRUSTED_FRONTEND_HOSTS")
+        or os.path.exists("/.dockerenv")
+        or os.path.exists("/run/.containerenv")
+    )
+
+
 def _resolve_trusted_bridge_ips() -> frozenset[str]:
     """Resolve trusted frontend hostnames to a set of IPs, with caching.
 
@@ -351,6 +365,11 @@ def _resolve_trusted_bridge_ips() -> frozenset[str]:
     now = _time.time()
     cache = _DOCKER_BRIDGE_TRUST_CACHE
     if cache["expires"] > now:
+        return cache["ips"]
+
+    if not _bridge_dns_applicable():
+        cache["ips"] = frozenset()
+        cache["expires"] = now + _DOCKER_BRIDGE_TRUST_TTL
         return cache["ips"]
 
     ips: set[str] = set()
