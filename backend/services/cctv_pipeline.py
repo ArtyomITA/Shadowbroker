@@ -3377,6 +3377,32 @@ def _camera_index() -> list:
     return rows
 
 
+def viewable_cameras() -> List[Dict[str, Any]]:
+    """Every camera with a viewable picture or clip, from the in-memory index (no DB read).
+
+    No plate readers, no rows without a media address. Raises RuntimeError while the
+    index is still loading after a start. The rows carry media_url: only the operator's
+    own screens may show it, the model never gets it.
+    """
+    out = []
+    for cid, agency, clat, clon, facing, mtype, murl, _hay in _camera_index():
+        media_type = str(mtype or _detect_media_type(murl) or "image")
+        if media_type.lower() not in _FIND_CAMERA_KINDS:
+            continue
+        out.append(
+            {
+                "id": cid,
+                "source_agency": agency,
+                "lat": clat,
+                "lon": clon,
+                "direction_facing": facing,
+                "media_type": media_type,
+                "media_url": murl,
+            }
+        )
+    return out
+
+
 def find_cameras_near(
     lat: float,
     lng: float,

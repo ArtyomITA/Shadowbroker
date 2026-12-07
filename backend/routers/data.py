@@ -1039,7 +1039,7 @@ async def live_data_slow(
             "firms_fires", "datacenters", "military_bases", "power_plants", "viirs_change_nodes",
             "scanners", "weather_alerts", "ukraine_alerts", "air_quality", "volcanoes",
             "fishing_activity", "psk_reporter", "correlations", "uap_sightings", "wastewater",
-            "crowdthreat", "threat_level", "trending_markets", "road_corridor_trends",
+            "crowdthreat", "threat_level", "trending_markets", "road_corridor_trends", "traffic_incidents",
             "malware_threats", "cyber_threats", "scm_suppliers", "telegram_osint", "gt_risk",
         )
         freshness = get_source_timestamps_snapshot()
@@ -1081,6 +1081,7 @@ async def live_data_slow(
             "correlations": (d.get("correlations") or []) if active_layers.get("correlations", True) else [],
             "uap_sightings": (d.get("uap_sightings") or []) if active_layers.get("uap_sightings", True) else [],
             "wastewater": (d.get("wastewater") or []) if active_layers.get("wastewater", True) else [],
+            "traffic_incidents": (d.get("traffic_incidents") or []) if active_layers.get("traffic_incidents", False) else [],
             "crowdthreat": (d.get("crowdthreat") or []) if active_layers.get("crowdthreat", True) else [],
             "road_corridor_trends": (
                 d.get("road_corridor_trends") or {"updated_at": None, "corridors": []}

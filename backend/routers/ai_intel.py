@@ -1953,6 +1953,18 @@ async def agent_tool_manifest(request: Request):
                 "returns": "Tool-specific JSON (geo, DNS records, WHOIS, sanctions hits, CVE details, etc.)",
             },
             {
+                "name": "route_report",
+                "type": "read",
+                "description": "Driving report between two places: turn-by-turn directions, distance and drive time, traffic incidents and closures near the route, and public traffic cameras spread along it (each with an id and whether a still picture can be fetched; the picture comes from the media proxy by camera id). Live speeds are included only when the operator set TOMTOM_API_KEY. Incidents are covered only in some US states, California, London and the Netherlands: elsewhere zero incidents does not mean a clear road.",
+                "parameters": {
+                    "from": {"type": "string", "required": True, "description": "Start: place name, address or 'lat,lon'"},
+                    "to": {"type": "string", "required": True, "description": "Destination: place name, address or 'lat,lon'"},
+                    "cameras": {"type": "integer", "required": False, "description": "How many cameras to pick along the route (default 8, max 20)"},
+                    "traffic": {"type": "boolean", "required": False, "description": "Include live speeds when a TomTom key is set (default true)"},
+                },
+                "returns": "{from, to, route{distance_km, distance_mi, duration_min, steps, geometry}, incidents[], cameras{near_route, picked[{id, name, agency, lat, lon, media_type, snapshot, along_km, off_route_km}]}, traffic, summary}",
+            },
+            {
                 "name": "osint_tools",
                 "type": "read",
                 "description": "List available OSINT recon tools, entity-expand types, and sanctions schemas.",
@@ -2678,6 +2690,10 @@ async def api_capabilities(request: Request):
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},
                     "description": "Passive OSINT recon lookup — same backends as the Recon panel.",
+                },
+                "route_report": {
+                    "args": {"from": "str (place or lat,lon)", "to": "str (place or lat,lon)", "cameras": "int (default 8)", "traffic": "bool (default true)"},
+                    "description": "Driving directions plus incidents and public cameras along the route; live speeds with the operator's TomTom key.",
                 },
                 "osint_tools": {
                     "args": {},
