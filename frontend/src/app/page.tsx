@@ -657,8 +657,8 @@ function DashboardCore() {
 
   useAgentActions(
     handleMapRightClick,
-    ({ lat, lng, zoom }) => {
-      setFlyToLocation({ lat, lng, zoom, ts: Date.now() });
+    ({ lat, lng, zoom, bounds }) => {
+      setFlyToLocation({ lat, lng, zoom, bounds, ts: Date.now() });
     },
     secondaryBootReady,
     handleAgentSetLayers,

@@ -11,6 +11,8 @@
  *     toggles live in React state, so nothing outside the browser could reach
  *     them before.
  *   - `highlight`   drop transient markers on specific entities.
+ *   - `fly_to` may carry `bounds` [w, s, e, n]: frame an area (map_focus with
+ *     radius_km/bounds) instead of a guessed zoom.
  *   - The request stays open for up to 20 seconds and returns immediately when
  *     an action arrives, so delivery no longer waits for a timer tick.
  */
@@ -38,6 +40,7 @@ interface AgentAction {
   ts?: number;
   // fly_to extras
   zoom?: number;
+  bounds?: [number, number, number, number];
   aoi_id?: string;
   // set_layers
   on?: string[];
@@ -49,6 +52,10 @@ interface AgentAction {
   ttl_seconds?: number;
   // open_article (port 7598af7)
   article?: ArticleReference;
+}
+
+function validBounds(value: unknown): value is [number, number, number, number] {
+  return Array.isArray(value) && value.length === 4 && value.every((v) => typeof v === 'number' && Number.isFinite(v));
 }
 
 const LONG_POLL_MS = 20_000;
@@ -72,7 +79,7 @@ const REPLAY_RECENT_S = 90;
  */
 export function useAgentActions(
   onShowImage: (coords: { lat: number; lng: number }) => void,
-  onFlyTo?: (coords: { lat: number; lng: number; zoom?: number }) => void,
+  onFlyTo?: (coords: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number] }) => void,
   enabled = true,
   onSetLayers?: (change: { on: string[]; off: string[]; solo: boolean; reset: boolean }) => void,
   onHighlight?: (points: HighlightPoint[], ttlSeconds: number) => void,
@@ -104,6 +111,7 @@ export function useAgentActions(
           lat: action.lat,
           lng: action.lng,
           zoom: action.zoom,
+          ...(validBounds(action.bounds) ? { bounds: action.bounds } : {}),
         });
       } else if (action.action === 'set_layers') {
         onSetLayersRef.current?.({

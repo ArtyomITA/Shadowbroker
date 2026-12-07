@@ -61,7 +61,7 @@ describe('fly_to zoom survives the wiring', () => {
   it('the dashboard stores the agent zoom in flyToLocation', () => {
     const page = readSource('app/page.tsx');
     expect(page).toMatch(
-      /useAgentActions\(\s*handleMapRightClick,\s*\(\{ lat, lng, zoom \}\) => \{\s*setFlyToLocation\(\{ lat, lng, zoom, ts: Date\.now\(\) \}\);/,
+      /useAgentActions\(\s*handleMapRightClick,\s*\(\{ lat, lng, zoom, bounds \}\) => \{\s*setFlyToLocation\(\{ lat, lng, zoom, bounds, ts: Date\.now\(\) \}\);/,
     );
   });
 

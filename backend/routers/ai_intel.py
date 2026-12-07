@@ -2534,11 +2534,14 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "map_focus",
                 "type": "view",
-                "description": "Pan/zoom the operator's map to a point. View-only: allowed on the restricted tier.",
+                "description": "Pan/zoom the operator's map to a point, or frame an area with radius_km or bounds "
+                               "(no zoom guessing). View-only: allowed on the restricted tier.",
                 "parameters": {
-                    "lat": {"type": "float", "required": True, "description": "Latitude, -90..90"},
-                    "lng": {"type": "float", "required": True, "description": "Longitude, -180..180"},
+                    "lat": {"type": "float", "required": True, "description": "Latitude, -90..90 (optional when bounds is given)"},
+                    "lng": {"type": "float", "required": True, "description": "Longitude, -180..180 (optional when bounds is given)"},
                     "zoom": {"type": "float", "required": False, "description": "Zoom 1-18 (4 country, 8 city, 12 airfield)"},
+                    "radius_km": {"type": "float", "required": False, "description": "Frame a box of this radius around lat/lng (1-2000 km)"},
+                    "bounds": {"type": "list[float]", "required": False, "description": "[west, south, east, north] box to frame"},
                     "caption": {"type": "string", "required": False, "description": "Short label shown with the move"},
                 },
             },
@@ -3910,4 +3913,3 @@ async def list_analysis_zones(request: Request) -> dict:
     from services.analysis_zone_store import list_zones
 
     return {"ok": True, "zones": list_zones()}
-

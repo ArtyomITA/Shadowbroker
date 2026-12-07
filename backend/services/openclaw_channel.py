@@ -169,6 +169,40 @@ VIEW_COMMANDS = frozenset({
 })
 
 
+def _map_focus_bounds(lat: float, lng: float, args: dict) -> list[float] | str:
+    """[west, south, east, north] from `bounds` or `radius_km`, or an error text."""
+    import math
+
+    raw = args.get("bounds")
+    if raw is not None:
+        if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+            return "bounds must be [west, south, east, north]"
+        try:
+            west, south, east, north = (float(v) for v in raw)
+        except (TypeError, ValueError):
+            return "bounds must be [west, south, east, north] numbers"
+        if not all(math.isfinite(v) for v in (west, south, east, north)):
+            return "bounds must be finite numbers"
+        if not (-90.0 <= south < north <= 90.0 and -180.0 <= west <= 180.0 and -180.0 <= east <= 180.0) or west == east:
+            return f"bounds out of range or empty: {[west, south, east, north]}"
+        return [west, south, east, north]
+    try:
+        radius = float(args.get("radius_km"))
+    except (TypeError, ValueError):
+        return "radius_km must be a number"
+    if not math.isfinite(radius) or radius <= 0:
+        return "radius_km must be a positive number"
+    radius = min(radius, 2000.0)
+    dlat = radius / 111.32
+    dlng = radius / (111.32 * max(0.05, math.cos(math.radians(lat))))
+    return [
+        round(max(-180.0, lng - dlng), 4),
+        round(max(-90.0, lat - dlat), 4),
+        round(min(180.0, lng + dlng), 4),
+        round(min(90.0, lat + dlat), 4),
+    ]
+
+
 def allowed_commands(access_tier: str) -> frozenset[str]:
     """Return the set of commands allowed for the given access tier."""
     if access_tier == "full":
@@ -1967,6 +2001,12 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
     # (WorldviewLeftPanel) and nothing outside the browser could reach them.
 
     if cmd == "map_focus":
+        if args.get("lat") is None and args.get("lng") is None and isinstance(args.get("bounds"), (list, tuple)):
+            try:
+                _w, _s, _e, _n = (float(v) for v in args["bounds"])
+                args = {**args, "lat": (_s + _n) / 2, "lng": (_w + _e) / 2}
+            except (TypeError, ValueError):
+                return {"ok": False, "detail": "bounds must be [west, south, east, north] numbers"}
         try:
             lat = float(args.get("lat"))
             lng = float(args.get("lng"))
@@ -1979,16 +2019,28 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError):
             zoom = 6.0
         zoom = max(1.0, min(18.0, zoom))
+        bounds = None
+        if args.get("bounds") is not None or args.get("radius_km") is not None:
+            # Vergilius (scheda 60, fit_bounds): frame an area instead of guessing a
+            # zoom. A bad box is an error, never a silent fallback (upstream
+            # execMapFitBounds falls back to -10..10 and reports ok).
+            bounds = _map_focus_bounds(lat, lng, args)
+            if isinstance(bounds, str):
+                return {"ok": False, "detail": bounds}
         from routers.ai_intel import push_agent_action
-        push_agent_action({
+        action = {
             "action": "fly_to",
             "source": "map_focus",
             "lat": lat,
             "lng": lng,
             "zoom": zoom,
             "caption": str(args.get("caption") or "")[:120] or None,
-        })
-        return {"ok": True, "data": {"dispatched": True, "lat": lat, "lng": lng, "zoom": zoom}}
+        }
+        data = {"dispatched": True, "lat": lat, "lng": lng, "zoom": zoom}
+        if bounds:
+            action["bounds"] = data["bounds"] = bounds
+        push_agent_action(action)
+        return {"ok": True, "data": data}
 
     if cmd == "set_layers":
         # `reset` restores whatever the operator had before the agent touched
