@@ -2112,6 +2112,8 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         data = {"dispatched": True, "lat": lat, "lng": lng, "zoom": zoom}
         if bounds:
             action["bounds"] = data["bounds"] = bounds
+            if args.get("bounds") is None and float(args["radius_km"]) > 2000.0:
+                data["radius_km_used"] = 2000.0  # capped: say so, the area is smaller than asked
         push_agent_action(action)
         return {"ok": True, "data": data}
 

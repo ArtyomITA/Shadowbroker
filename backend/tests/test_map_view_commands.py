@@ -41,6 +41,7 @@ def test_map_focus_radius_puts_bounds_in_the_action(queued):
     assert south < 44.5 < north and west < 34.0 < east
     assert round(north - south, 1) == round(2 * 600 / 111.32, 1)
     assert east - west > north - south  # longitude degrees are shorter at 44.5N
+    assert "radius_km_used" not in result["data"]
     assert queued[0]["action"] == "fly_to" and queued[0]["bounds"] == result["data"]["bounds"]
 
 
@@ -49,6 +50,7 @@ def test_map_focus_radius_is_capped_and_clamped(queued):
     west, south, east, north = result["data"]["bounds"]
     assert round(north - south, 1) <= round(2 * 2000 / 111.32, 1)
     assert north <= 90 and east <= 180
+    assert result["data"]["radius_km_used"] == 2000.0
 
 
 def test_map_focus_bounds_without_center(queued):
