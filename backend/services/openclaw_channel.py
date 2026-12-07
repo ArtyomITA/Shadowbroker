@@ -1304,6 +1304,8 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             )
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except RuntimeError as exc:  # indice camere ancora in caricamento
+            return {"ok": False, "detail": str(exc)}
         return {"ok": True, "data": result}
 
     if cmd == "osint_lookup":

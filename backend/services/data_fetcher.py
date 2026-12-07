@@ -1095,6 +1095,17 @@ def start_scheduler():
 
     _cctv_ingestors = scheduled_cctv_ingestors()
 
+    def _warm_camera_index():
+        # Vergilius: l'indice di find_cameras si carica all'avvio, non alla prima domanda del modello.
+        try:
+            from services.cctv_pipeline import refresh_camera_index
+
+            refresh_camera_index()
+        except Exception as e:
+            logger.warning(f"camera index warm-up failed: {e}")
+
+    threading.Thread(target=_warm_camera_index, name="camera-index-warm", daemon=True).start()
+
     def _run_cctv_ingest_cycle():
         from services.fetchers._store import is_any_active
 
@@ -1107,6 +1118,9 @@ def start_scheduler():
             from services.cctv_pipeline import get_all_cameras
             from services.fetchers.infrastructure import fetch_cctv
             fetch_cctv()
+            from services.cctv_pipeline import refresh_camera_index
+
+            refresh_camera_index()
             logger.info(f"CCTV ingest cycle complete — {len(get_all_cameras())} cameras in DB")
         except Exception as e:
             logger.warning(f"CCTV post-ingest refresh failed: {e}")

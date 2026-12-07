@@ -150,3 +150,19 @@ def test_camera_index_serves_from_memory_and_refreshes_in_the_background(cam_db,
         _t.sleep(0.1)
     else:
         raise AssertionError("l'indice non si e' aggiornato")
+
+
+def test_first_request_during_the_load_gets_a_clear_retry_message(cam_db, monkeypatch):
+    from services.openclaw_channel import _dispatch_command
+
+    cctv_pipeline.reset_camera_index()
+    monkeypatch.setattr(cctv_pipeline, "_CAMERA_INDEX_WAIT_S", 0.05)
+    assert cctv_pipeline._CAMERA_INDEX_LOAD_LOCK.acquire(timeout=1)  # un altro thread sta caricando
+    try:
+        out = _dispatch_command("find_cameras", {"lat": 40.758, "lng": -73.9855})
+        assert out["ok"] is False and "still loading" in out["detail"]
+        with pytest.raises(RuntimeError):
+            cctv_pipeline.get_camera_media("A-1")
+    finally:
+        cctv_pipeline._CAMERA_INDEX_LOAD_LOCK.release()
+    assert _dispatch_command("find_cameras", {"lat": 40.758, "lng": -73.9855})["ok"] is True

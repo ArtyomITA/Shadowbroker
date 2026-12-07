@@ -554,7 +554,10 @@ async def cctv_snapshot(request: Request, id: str = Query(..., min_length=1, max
     import asyncio
     from services.cctv_pipeline import get_camera_media
 
-    camera = await asyncio.to_thread(get_camera_media, id)
+    try:
+        camera = await asyncio.to_thread(get_camera_media, id)
+    except RuntimeError as exc:  # indice camere ancora in caricamento
+        raise HTTPException(status_code=503, detail=str(exc))
     if not camera:
         raise HTTPException(status_code=404, detail="No viewable camera with that id")
     if camera["snapshot"] != "image":

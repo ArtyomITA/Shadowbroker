@@ -3301,7 +3301,9 @@ _FIND_CAMERA_KINDS = {"image": "image", "video": "clip", "mjpeg": "clip", "hls":
 # righe, pochi MB) stanno in memoria e si rileggono ogni 5 minuti in un thread.
 _CAMERA_INDEX: Dict[str, Any] = {"path": None, "rows": None, "by_id": None, "loaded_at": 0.0, "refreshing": False}
 _CAMERA_INDEX_LOCK = threading.Lock()
+_CAMERA_INDEX_LOAD_LOCK = threading.Lock()  # un solo caricamento alla volta
 _CAMERA_INDEX_MAX_AGE_S = 300.0
+_CAMERA_INDEX_WAIT_S = 20.0
 
 
 def reset_camera_index() -> None:
@@ -3337,8 +3339,14 @@ def _load_camera_index() -> None:
         )
 
 
+def refresh_camera_index() -> None:
+    """Rilegge l'indice dal DB (avvio e fine di ogni giro di ingestione)."""
+    with _CAMERA_INDEX_LOAD_LOCK:
+        _load_camera_index()
+
+
 def _camera_index() -> list:
-    """Indice in memoria; la prima volta si carica qui, poi si aggiorna in un thread."""
+    """Indice in memoria; la prima volta si carica qui (o si aspetta chi lo sta caricando), poi si aggiorna in un thread."""
     with _CAMERA_INDEX_LOCK:
         rows = _CAMERA_INDEX["rows"]
         same_db = _CAMERA_INDEX["path"] == str(DB_PATH)
@@ -3347,12 +3355,20 @@ def _camera_index() -> list:
         if start_refresh:
             _CAMERA_INDEX["refreshing"] = True
     if rows is None or not same_db:
-        _load_camera_index()
+        if not _CAMERA_INDEX_LOAD_LOCK.acquire(timeout=_CAMERA_INDEX_WAIT_S):
+            raise RuntimeError("camera index is still loading, retry in a minute")
+        try:
+            with _CAMERA_INDEX_LOCK:
+                ready = _CAMERA_INDEX["rows"] is not None and _CAMERA_INDEX["path"] == str(DB_PATH)
+            if not ready:
+                _load_camera_index()
+        finally:
+            _CAMERA_INDEX_LOAD_LOCK.release()
         return _CAMERA_INDEX["rows"]
     if start_refresh:
         def _refresh():
             try:
-                _load_camera_index()
+                refresh_camera_index()
             except Exception:
                 with _CAMERA_INDEX_LOCK:
                     _CAMERA_INDEX["refreshing"] = False
