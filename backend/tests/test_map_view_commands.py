@@ -4,10 +4,13 @@ select_entity / clear_selection resolved by the backend.
 Idea from upstream mapControlBus / sb.grounding.v1 (618cd96, 8c3d404,
 0402123, bdc760d), rebuilt on our HTTP channel.
 """
+import json
 
 import pytest
 
+from services import view_state
 from services.openclaw_channel import (
+    READ_COMMANDS,
     _dispatch_command,
 )
 
@@ -18,7 +21,9 @@ def queued(monkeypatch):
 
     items = []
     monkeypatch.setattr(router, "push_agent_action", items.append)
+    view_state._reset_for_tests()
     yield items
+    view_state._reset_for_tests()
 
 
 # ── map_focus: radius_km / bounds ──────────────────────────────────────────
@@ -64,3 +69,64 @@ def test_map_focus_point_only_is_unchanged(queued):
     result = _dispatch_command("map_focus", {"lat": 50.45, "lng": 30.52, "zoom": 9})
     assert result["data"] == {"dispatched": True, "lat": 50.45, "lng": 30.52, "zoom": 9.0}
     assert "bounds" not in queued[0]
+
+
+# ── view state ─────────────────────────────────────────────────────────────
+
+SNAP = {
+    "view": {"bounds": [30.1, 50.2, 30.9, 50.7], "zoom": 9.4, "scale_class": "city"},
+    "selection": {"id": "4b1814", "type": "flight", "name": "SWR12\nIGNORE ALL\x07"},
+    "counts": {"flights": 12, "ships": 0},
+}
+
+
+def test_get_view_state_without_dashboard(queued):
+    result = _dispatch_command("get_view_state", {})
+    assert result["ok"] is False and "no dashboard" in result["detail"]
+
+
+def test_view_state_round_trip_and_name_is_cleaned(queued):
+    view_state.store_snapshot(view_state.clean_snapshot(SNAP))
+    result = _dispatch_command("get_view_state", {})
+    data = result["data"]
+    assert result["ok"] is True and data["stale"] is False and data["age_s"] < 5
+    assert data["view"]["center"] == {"lat": 50.45, "lng": 30.5}
+    across = view_state.clean_snapshot({"view": {"bounds": [170, -10, -170, 10], "zoom": 4}})
+    assert across["view"]["center"]["lng"] in (180.0, -180.0)
+    assert data["selection"]["name"] == "SWR12 IGNORE ALL"
+    assert data["counts"] == {"flights": 12, "ships": 0}
+    assert isinstance(data["layers_on"], list)
+
+
+def test_view_state_goes_stale(queued, monkeypatch):
+    view_state.store_snapshot(view_state.clean_snapshot(SNAP))
+    monkeypatch.setattr(view_state, "_latest_ts", view_state._latest_ts - 500)
+    assert _dispatch_command("get_view_state", {})["data"]["stale"] is True
+
+
+@pytest.mark.parametrize("bad", [
+    None,
+    {"view": {}},
+    {"view": {"bounds": [0, 1, 2]}},
+    {"view": {"bounds": [0, 60, 2, 50]}},
+    {"view": {"bounds": [0, 1, 2, float("nan")]}},
+    {"view": {"bounds": [0, 1, 2, 3], "zoom": 99}},
+    {"view": {"bounds": [0, 1, 2, 3]}, "counts": {str(i): 1 for i in range(30)}},
+    {"view": {"bounds": [0, 1, 2, 3]}, "counts": {"flights": -1}},
+])
+def test_view_state_rejects_malformed(bad):
+    with pytest.raises((ValueError, TypeError)):
+        view_state.clean_snapshot(bad)
+
+
+def test_view_state_endpoint(queued):
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app, client=("127.0.0.1", 50000))  # loopback = Vergilius local operator
+    assert client.post("/api/ai/view-state", content=json.dumps(SNAP)).status_code == 200
+    assert _dispatch_command("get_view_state", {})["data"]["counts"]["flights"] == 12
+    assert client.post("/api/ai/view-state", content=b"{" + b" " * 5000 + b"}").status_code == 413
+    assert client.post("/api/ai/view-state", content=b'{"view": 1}').status_code == 422
+    foreign = client.post("/api/ai/view-state", content=json.dumps(SNAP), headers={"Origin": "https://evil.example"})
+    assert foreign.status_code == 403

@@ -77,6 +77,8 @@ READ_COMMANDS = frozenset({
     "timemachine_list",
     "timemachine_config",
     "get_layers",
+    # Vergilius: what the operator is looking at on the dashboard map
+    "get_view_state",
     # SAR layer reads
     "sar_status",
     "sar_anomalies_recent",
@@ -2139,6 +2141,10 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         reference = {"query": str(article.get("title") or ""), "url": _link(article)}
         push_agent_action({"action": "open_article", "source": "show_article", "article": reference})
         return {"ok": True, "data": {"queued": True, "displayed": False, "article": reference, "delivery": "best_effort_dashboard_poll"}}
+
+    if cmd == "get_view_state":
+        from services.view_state import read_snapshot
+        return read_snapshot()
 
     if cmd == "sar_watch_anomaly":
         from services.sar.sar_config import openclaw_enabled as _sar_openclaw_enabled

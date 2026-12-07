@@ -55,6 +55,7 @@ import { useReverseGeocode } from '@/hooks/useReverseGeocode';
 import { useRegionDossier } from '@/hooks/useRegionDossier';
 import { useGtDossier } from '@/hooks/useGtDossier';
 import { useAgentActions } from '@/hooks/useAgentActions';
+import { useViewStatePush } from '@/hooks/useViewStatePush';
 import { findNewsArticle } from '@/lib/newsArticles';
 import { AGENT_LAYER_KEYS, AGENT_LAYER_ALWAYS } from '@/lib/agentLayerMap';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
@@ -668,6 +669,8 @@ function DashboardCore() {
       if (article) setSelectedEntity({ id: article.id, type: 'news', name: article.title });
     },
   );
+  // Vergilius (scheda 60): tell the backend what the operator is looking at.
+  useViewStatePush(selectedEntity, activeLayers, secondaryBootReady);
 
   // Eavesdrop Mode State
   const [isEavesdropping] = useState(false);

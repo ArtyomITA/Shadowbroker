@@ -27,6 +27,7 @@ LATENCY_TIER_MS: dict[str, int] = {
     "what_changed": 15,
     "search_news": 15,
     "show_article": 15,
+    "get_view_state": 5,
     "find_flights": 25,
     "find_ships": 25,
     "find_entity": 30,

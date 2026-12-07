@@ -540,6 +540,25 @@ async def get_agent_actions(
     }
 
 
+@router.post("/api/ai/view-state", dependencies=[Depends(require_local_operator)])
+@limiter.limit("30/minute")
+async def post_view_state(request: Request):
+    """Vergilius: the dashboard says what the operator is looking at (RAM only)."""
+    from services import view_state
+
+    body = await request.body()
+    if len(body) > view_state.MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="view state too large")
+    try:
+        import json as _json
+
+        snapshot = view_state.clean_snapshot(_json.loads(body or b"null"))
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=f"invalid view state: {exc}") from None
+    view_state.store_snapshot(snapshot)
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------------------
 # Satellite Imagery
 # ---------------------------------------------------------------------------
@@ -2546,6 +2565,14 @@ async def agent_tool_manifest(request: Request):
                 },
             },
             {
+                "name": "get_view_state",
+                "type": "read",
+                "description": "What the operator is looking at on the dashboard map: view bounds, center, zoom, "
+                               "selected item, counts in view, layers on. stale=true or ok=false means the map is closed.",
+                "parameters": {},
+                "returns": "{view: {bounds, center, zoom, scale_class}, selection, counts, layers_on, age_s, stale}",
+            },
+            {
                 "name": "set_layers",
                 "type": "view",
                 "description": "Show/hide dashboard layers for the operator. View-only: allowed on the restricted tier. "
@@ -2922,6 +2949,10 @@ async def api_capabilities(request: Request):
                     "args": {"query": "str (optional)", "url": "str (optional, exact link of a feed item)"},
                     "description": "Open the dossier of a news item already in the feed. View-only (any tier); "
                                    "queued=true is not confirmation that it is displayed.",
+                },
+                "get_view_state": {
+                    "args": {},
+                    "description": "What the operator is looking at on the map (bounds, zoom, selection, counts, layers on).",
                 },
             },
         },

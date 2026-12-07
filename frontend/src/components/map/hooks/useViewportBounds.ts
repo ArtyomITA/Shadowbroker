@@ -9,6 +9,7 @@ import {
   type ViewBounds,
 } from '@/lib/viewportPrivacy';
 import { setLiveDataBounds } from '@/lib/liveDataViewport';
+import { setOperatorView } from '@/lib/viewStateSnapshot';
 
 const VIEWPORT_POST_DEBOUNCE_MS = 2500;
 const VIEWPORT_POST_MIN_INTERVAL_MS = 12000;
@@ -53,6 +54,9 @@ export function useViewportBounds(
       b.getEast() + lngRange * buf,
       b.getNorth() + latRange * buf,
     ]);
+
+    // Vergilius (scheda 60): the exact view, for get_view_state.
+    setOperatorView({ bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], zoom: map.getZoom() });
 
     const normalized = normalizeViewBounds({
       south: b.getSouth(),
