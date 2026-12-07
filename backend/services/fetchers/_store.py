@@ -497,10 +497,10 @@ active_layers: dict[str, bool] = {
     "crowdthreat": False,
     "sar": True,
     "road_corridor_trends": False,
-    "malware_c2": False,
+    "malware_c2": True,
     "submarine_cables": False,
     "scm_suppliers": False,
-    "cyber_threats": False,
+    "cyber_threats": True,
     "telegram_osint": True,
     "gt_risk": False,
 }
