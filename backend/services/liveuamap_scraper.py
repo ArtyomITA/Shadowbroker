@@ -13,6 +13,8 @@ fail-soft.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import hashlib
 import logging
 import math
@@ -218,6 +220,36 @@ def _read_page_payload(page: Any, html: str) -> Any:
     return expression if expression is not None else None
 
 
+_loop_policy_lock = threading.Lock()
+
+
+@contextlib.contextmanager
+def _sync_playwright():
+    """Playwright's sync driver, started on a Proactor loop on Windows.
+
+    Vergilius keeps the Selector loop process-wide (services/uvicorn_loop.py), and
+    that loop cannot start the driver subprocess (NotImplementedError). Only the
+    moment the driver's own loop is created needs the Proactor policy.
+    """
+    from playwright.sync_api import sync_playwright
+
+    if os.name != "nt":
+        with sync_playwright() as playwright:
+            yield playwright
+        return
+    with _loop_policy_lock:
+        previous = asyncio.get_event_loop_policy()
+        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+        try:
+            playwright = sync_playwright().start()
+        finally:
+            asyncio.set_event_loop_policy(previous)
+    try:
+        yield playwright
+    finally:
+        playwright.stop()
+
+
 def _fetch_liveuamap_browser() -> list[dict[str, Any]]:
     open_now, remaining_s = _browser_circuit_open()
     if open_now:
@@ -229,7 +261,6 @@ def _fetch_liveuamap_browser() -> list[dict[str, Any]]:
 
     # Import browser-only dependencies lazily so API-only deployments do not
     # require Chromium just to import this module.
-    from playwright.sync_api import sync_playwright
     from playwright_stealth import stealth_sync
     from services.network_utils import outbound_user_agent
 
@@ -239,7 +270,7 @@ def _fetch_liveuamap_browser() -> list[dict[str, Any]]:
     failed_regions = 0
 
     try:
-        with sync_playwright() as playwright:
+        with _sync_playwright() as playwright:
             # Existing repository behavior retained for compatibility. This PR
             # deliberately adds no further anti-detection/evasion measures.
             browser = playwright.chromium.launch(
