@@ -3,6 +3,7 @@ import os
 import sqlite3
 import requests
 import re
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urljoin, urlparse, urlunparse, quote
@@ -3294,6 +3295,71 @@ def get_all_cameras(
 
 _FIND_CAMERA_KINDS = {"image": "image", "video": "clip", "mjpeg": "clip", "hls": "clip"}
 
+# Vergilius: find_cameras e la foto per id non leggono il DB a ogni richiesta.
+# Con l'ingestione in corso una SELECT e' rimasta ferma anche 124 s (misurato il
+# 7 dic), e il comando del modello scadeva dopo 30 s. Le camere vedibili (~45k
+# righe, pochi MB) stanno in memoria e si rileggono ogni 5 minuti in un thread.
+_CAMERA_INDEX: Dict[str, Any] = {"path": None, "rows": None, "by_id": None, "loaded_at": 0.0, "refreshing": False}
+_CAMERA_INDEX_LOCK = threading.Lock()
+_CAMERA_INDEX_MAX_AGE_S = 300.0
+
+
+def reset_camera_index() -> None:
+    """Svuota l'indice (test, o dopo aver cambiato DB_PATH)."""
+    with _CAMERA_INDEX_LOCK:
+        _CAMERA_INDEX.update({"path": None, "rows": None, "by_id": None, "loaded_at": 0.0, "refreshing": False})
+
+
+def _load_camera_index() -> None:
+    conn = sqlite3.connect(str(DB_PATH), timeout=15)
+    try:
+        fetched = conn.execute(
+            "SELECT id, source_agency, lat, lon, direction_facing, media_type, media_url "
+            "FROM cameras WHERE media_url IS NOT NULL AND media_url != '' AND id NOT LIKE 'ALPR%'"
+        ).fetchall()
+    finally:
+        conn.close()
+    rows = []
+    for cid, agency, clat, clon, facing, mtype, murl in fetched:
+        if clat is None or clon is None:
+            continue
+        hay = f"{(facing or '').lower()}\n{(agency or '').lower()}"
+        rows.append((cid, agency, float(clat), float(clon), facing, mtype, murl, hay))
+    with _CAMERA_INDEX_LOCK:
+        _CAMERA_INDEX.update(
+            {
+                "path": str(DB_PATH),
+                "rows": rows,
+                "by_id": {r[0]: r for r in rows},
+                "loaded_at": time.time(),
+                "refreshing": False,
+            }
+        )
+
+
+def _camera_index() -> list:
+    """Indice in memoria; la prima volta si carica qui, poi si aggiorna in un thread."""
+    with _CAMERA_INDEX_LOCK:
+        rows = _CAMERA_INDEX["rows"]
+        same_db = _CAMERA_INDEX["path"] == str(DB_PATH)
+        stale = time.time() - _CAMERA_INDEX["loaded_at"] > _CAMERA_INDEX_MAX_AGE_S
+        start_refresh = rows is not None and same_db and stale and not _CAMERA_INDEX["refreshing"]
+        if start_refresh:
+            _CAMERA_INDEX["refreshing"] = True
+    if rows is None or not same_db:
+        _load_camera_index()
+        return _CAMERA_INDEX["rows"]
+    if start_refresh:
+        def _refresh():
+            try:
+                _load_camera_index()
+            except Exception:
+                with _CAMERA_INDEX_LOCK:
+                    _CAMERA_INDEX["refreshing"] = False
+
+        threading.Thread(target=_refresh, name="camera-index-refresh", daemon=True).start()
+    return rows
+
 
 def find_cameras_near(
     lat: float,
@@ -3321,53 +3387,42 @@ def find_cameras_near(
 
     dlat = radius_km / 111.32
     dlon = min(radius_km / (111.32 * max(math.cos(math.radians(lat)), 0.01)), 180.0)
-    where = ["lat BETWEEN ? AND ?", "media_url IS NOT NULL", "media_url != ''", "id NOT LIKE 'ALPR%'"]
-    params: list = [lat - dlat, lat + dlat]
+    south, north = lat - dlat, lat + dlat
     west, east = lng - dlon, lng + dlon
-    if west < -180.0 or east > 180.0:  # box crosses the antimeridian: the distance check below stays exact
-        where.append("(lon >= ? OR lon <= ?)")
-        params += [((west + 180.0) % 360.0) - 180.0, ((east + 180.0) % 360.0) - 180.0]
-    else:
-        where.append("lon BETWEEN ? AND ?")
-        params += [west, east]
+    crosses = west < -180.0 or east > 180.0  # box crosses the antimeridian: the distance check below stays exact
+    if crosses:
+        west, east = ((west + 180.0) % 360.0) - 180.0, ((east + 180.0) % 360.0) - 180.0
     words = [w for w in re.split(r"\s+", (query or "").strip().lower()) if w][:5]
-    for w in words:
-        where.append("(instr(lower(coalesce(direction_facing, '')), ?) > 0 OR instr(lower(coalesce(source_agency, '')), ?) > 0)")
-        params += [w, w]
-
-    conn = sqlite3.connect(str(DB_PATH), timeout=15)
-    conn.row_factory = sqlite3.Row
-    try:
-        rows = conn.execute(
-            "SELECT id, source_agency, lat, lon, direction_facing, media_type, media_url "
-            f"FROM cameras WHERE {' AND '.join(where)}",
-            params,
-        ).fetchall()
-    finally:
-        conn.close()
 
     found = []
-    for row in rows:
-        kind = _FIND_CAMERA_KINDS.get(str(row["media_type"] or _detect_media_type(row["media_url"])).lower())
+    for cid, agency, clat, clon, facing, mtype, murl, hay in _camera_index():
+        if clat < south or clat > north:
+            continue
+        if not ((clon >= west or clon <= east) if crosses else (west <= clon <= east)):
+            continue
+        # every word must appear in the name or in the source (as the old SQL did)
+        if any(w not in hay for w in words):
+            continue
+        kind = _FIND_CAMERA_KINDS.get(str(mtype or _detect_media_type(murl)).lower())
         if not kind:
             continue
-        p1, p2 = math.radians(lat), math.radians(row["lat"])
+        p1, p2 = math.radians(lat), math.radians(clat)
         a = (
             math.sin((p2 - p1) / 2) ** 2
-            + math.cos(p1) * math.cos(p2) * math.sin(math.radians(row["lon"] - lng) / 2) ** 2
+            + math.cos(p1) * math.cos(p2) * math.sin(math.radians(clon - lng) / 2) ** 2
         )
         dist = 6371.0088 * 2 * math.asin(min(1.0, math.sqrt(a)))
         if dist > radius_km:
             continue
         found.append(
             {
-                "id": row["id"],
-                "name": row["direction_facing"] or "",
-                "source": row["source_agency"] or "",
-                "lat": row["lat"],
-                "lng": row["lon"],
+                "id": cid,
+                "name": facing or "",
+                "source": agency or "",
+                "lat": clat,
+                "lng": clon,
                 "distance_km": round(dist, 2),
-                "media_type": row["media_type"] or "image",
+                "media_type": mtype or "image",
                 "snapshot": kind,
             }
         )
@@ -3385,15 +3440,20 @@ def get_camera_media(camera_id: str) -> Dict[str, Any] | None:
     camera_id = str(camera_id or "").strip()
     if not camera_id or camera_id.upper().startswith("ALPR"):
         return None
-    conn = sqlite3.connect(str(DB_PATH), timeout=15)
-    conn.row_factory = sqlite3.Row
-    try:
-        row = conn.execute(
-            "SELECT id, source_agency, direction_facing, media_url, media_type FROM cameras WHERE id = ?",
-            (camera_id,),
-        ).fetchone()
-    finally:
-        conn.close()
+    _camera_index()
+    hit = _CAMERA_INDEX["by_id"].get(camera_id) if _CAMERA_INDEX["path"] == str(DB_PATH) else None
+    if hit is not None:
+        row = {"id": hit[0], "source_agency": hit[1], "direction_facing": hit[4], "media_type": hit[5], "media_url": hit[6]}
+    else:  # id non nell'indice (ingerito da meno di 5 minuti, o non vedibile): una lettura dal DB
+        conn = sqlite3.connect(str(DB_PATH), timeout=15)
+        conn.row_factory = sqlite3.Row
+        try:
+            row = conn.execute(
+                "SELECT id, source_agency, direction_facing, media_url, media_type FROM cameras WHERE id = ?",
+                (camera_id,),
+            ).fetchone()
+        finally:
+            conn.close()
     if not row or not str(row["media_url"] or "").strip():
         return None
     media_type = str(row["media_type"] or _detect_media_type(row["media_url"])).lower()

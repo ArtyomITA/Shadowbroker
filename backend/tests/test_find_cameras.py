@@ -113,3 +113,40 @@ def test_snapshot_endpoint_by_id(cam_db, monkeypatch):
     assert client.get("/api/cctv/snapshot", params={"id": "ALPR-2"}).status_code == 404
     assert client.get("/api/cctv/snapshot", params={"id": "NOPE"}).status_code == 404
     assert len(asked) == 1
+
+
+def test_camera_index_serves_from_memory_and_refreshes_in_the_background(cam_db, monkeypatch):
+    """Vergilius: una SELECT sul DB in ingestione e' rimasta ferma 124 s; dopo il primo caricamento non si tocca piu'."""
+    cctv_pipeline.reset_camera_index()
+    first = cctv_pipeline.find_cameras_near(40.758, -73.9855, radius_km=5, limit=20)
+    assert {c["id"] for c in first["cameras"]} == {"A-1", "A-2", "A-3"}
+
+    def _boom(*a, **k):
+        raise AssertionError("il DB non deve essere letto a ogni richiesta")
+
+    with monkeypatch.context() as m:  # NON monkeypatch.undo(): toglierebbe anche DB_PATH e toccherebbe il DB vero
+        m.setattr(cctv_pipeline.sqlite3, "connect", _boom)
+        again = cctv_pipeline.find_cameras_near(40.758, -73.9855, radius_km=5, limit=20)
+        assert again == first
+        media = cctv_pipeline.get_camera_media("A-1")
+        assert media["media_url"] == "https://cams.example.org/a.jpg" and media["snapshot"] == "image"
+        assert cctv_pipeline.get_camera_media("ALPR-2") is None
+
+    # indice scaduto: la risposta e' ancora quella vecchia, l'aggiornamento parte in un thread
+    conn = sqlite3.connect(str(cctv_pipeline.DB_PATH))
+    conn.execute(
+        "INSERT INTO cameras (id, source_agency, lat, lon, direction_facing, media_url, media_type) VALUES (?,?,?,?,?,?,?)",
+        ("A-9", "Example DOT", 40.7581, -73.9856, "New one", "https://cams.example.org/n.jpg", "image"),
+    )
+    conn.commit()
+    conn.close()
+    cctv_pipeline._CAMERA_INDEX["loaded_at"] -= cctv_pipeline._CAMERA_INDEX_MAX_AGE_S + 1
+    stale = cctv_pipeline.find_cameras_near(40.758, -73.9855, radius_km=5, limit=20)
+    assert "A-9" not in {c["id"] for c in stale["cameras"]}
+    import time as _t
+    for _ in range(50):
+        if "A-9" in {c["id"] for c in cctv_pipeline.find_cameras_near(40.758, -73.9855, 5, limit=20)["cameras"]}:
+            break
+        _t.sleep(0.1)
+    else:
+        raise AssertionError("l'indice non si e' aggiornato")
