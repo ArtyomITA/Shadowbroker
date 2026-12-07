@@ -23,6 +23,7 @@ import ShodanPanel from '@/components/ShodanPanel';
 import ReconPanel from '@/components/ReconPanel';
 import ScmPanel from '@/components/ScmPanel';
 import CyberThreatPanel from '@/components/CyberThreatPanel';
+import RouteReportCard from '@/components/RouteReportCard';
 import EntityGraphPanel from '@/components/EntityGraphPanel';
 import { isEntityGraphEligible } from '@/lib/entityGraph';
 import AIIntelPanel from '@/components/AIIntelPanel';
@@ -876,6 +877,12 @@ function DashboardCore() {
                   <ReconPanel />
                   <ScmPanel layerEnabled={activeLayers.scm_suppliers} />
                   <CyberThreatPanel layerEnabled={activeLayers.cyber_threats} />
+                  <RouteReportCard
+                    onFlyTo={(lat, lng) => setFlyToLocation({ lat, lng, zoom: 13, ts: Date.now() })}
+                    onFitRoute={(bounds) =>
+                      setFlyToLocation({ lat: (bounds[1] + bounds[3]) / 2, lng: (bounds[0] + bounds[2]) / 2, bounds, ts: Date.now() })
+                    }
+                  />
                 </div>
               )}
 
