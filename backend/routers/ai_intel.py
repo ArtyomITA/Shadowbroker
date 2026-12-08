@@ -2031,8 +2031,8 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "gt_risk_heatmap",
                 "type": "read",
-                "description": "Latest strategic-risk heatmap features and clusters. Returns {enabled: false} when Strategic Risk Analytics is disabled (GT_ANALYTICS_ENABLED).",
-                "parameters": {},
+                "description": "Latest strategic-risk heatmap features and clusters. The full answer is about 170000 characters (500 regions): pass top or compact to get only the riskiest regions, highest first. Returns {enabled: false} when Strategic Risk Analytics is disabled (GT_ANALYTICS_ENABLED).",
+                "parameters": {"top": {"type": "integer", "required": False, "description": "Keep only the N riskiest regions (1-500; with compact and no top: 10). heatmap.shown and heatmap.of say how many were kept and how many there are"}, "compact": {"type": "boolean", "required": False, "description": "If true, each region is {region, risk, conflict, unrest, financial, contagion, lat, lng}; the top 10 unless top is given. Response includes format: 'compressed_v1'."}},
                 "returns": "{features: [...], clusters: [...], heatmap}",
             },
             {

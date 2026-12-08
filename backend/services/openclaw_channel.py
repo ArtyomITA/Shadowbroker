@@ -781,6 +781,37 @@ def _compact_result_entry(entry: Any) -> Any:
     return out
 
 
+def _risk_of(feature: Any) -> float:
+    try:
+        return float((feature.get("properties") or {}).get("risk") or 0.0)
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+def _compact_risk_feature(feature: dict[str, Any]) -> dict[str, Any]:
+    props = feature.get("properties") or {}
+    coords = list((feature.get("geometry") or {}).get("coordinates") or []) + [None, None]
+    lng, lat = coords[0], coords[1]
+    out = {key: props.get(key) for key in ("region", "risk", "conflict", "unrest", "financial", "contagion")}
+    out["lat"] = round(lat, 3) if isinstance(lat, (int, float)) else None
+    out["lng"] = round(lng, 3) if isinstance(lng, (int, float)) else None
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _trim_risk_heatmap(payload: dict[str, Any], top: int, compact: bool) -> dict[str, Any]:
+    """Vergilius: the full heatmap is 500 regions (about 170k characters); keep the `top` riskiest, highest first."""
+    heatmap = payload.get("heatmap")
+    features = heatmap.get("features") if isinstance(heatmap, dict) else None
+    if not isinstance(features, list):
+        return payload
+    ranked = sorted(features, key=_risk_of, reverse=True)[:top]
+    if compact:
+        ranked = [_compact_risk_feature(f) for f in ranked if isinstance(f, dict)]
+    out = dict(payload)
+    out["heatmap"] = {**heatmap, "features": ranked, "shown": len(ranked), "of": len(features)}
+    return out
+
+
 def _compact_query_result(result: Any) -> Any:
     """Apply compact projection to a query-command result payload.
 
@@ -1073,7 +1104,19 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         engine = get_gt_engine()
         if engine is not None and not payload.get("heatmap"):
             payload["heatmap"] = engine.get_risk_heatmap()
-        return {"ok": True, "data": payload}
+        top = args.get("top")
+        if top is not None:
+            try:
+                top = max(1, min(500, int(top)))
+            except (TypeError, ValueError):
+                return {"ok": False, "detail": "top must be an integer"}
+        compact = _wants_compact(args)
+        if top is None and not compact:
+            return {"ok": True, "data": payload}
+        trimmed = _trim_risk_heatmap(payload, top or 10, compact)
+        if compact:
+            return {"ok": True, "data": trimmed, "format": "compressed_v1"}
+        return {"ok": True, "data": trimmed}
 
     if cmd == "gt_dossier":
         from analytics.settings import gt_analytics_enabled
