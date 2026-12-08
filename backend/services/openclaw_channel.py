@@ -1112,7 +1112,15 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         from services.fetchers._store import get_latest_data_subset_refs
 
         if not gt_analytics_enabled():
-            return {"ok": True, "data": {"enabled": False, "features": [], "clusters": []}}
+            return {
+                "ok": True,
+                "data": {
+                    "enabled": False,
+                    "features": [],
+                    "clusters": [],
+                    "message": "Strategic Risk Analytics is disabled (GT_ANALYTICS_ENABLED).",
+                },
+            }
         snap = get_latest_data_subset_refs("gt_risk")
         payload = dict(snap.get("gt_risk") or {})
         engine = get_gt_engine()
@@ -1215,10 +1223,21 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         expanded = bool(args.get("expanded", True))
         tune = bool(args.get("tune", False))
         include_cases = bool(args.get("include_cases", False))
-        try:
-            target_confidence = float(args.get("target_confidence", 0.95))
-        except (TypeError, ValueError):
-            target_confidence = 0.95
+        # a typo must not become a Python traceback or a silent 0.95: both numbers are shares from 0 to 1
+        numbers: dict[str, float] = {}
+        for key, default in (("target_confidence", 0.95), ("alert_threshold", None)):
+            raw = args.get(key)
+            if raw is None:
+                numbers[key] = default
+                continue
+            try:
+                value = float(raw)
+            except (TypeError, ValueError):
+                return {"ok": False, "detail": f"{key} must be a number"}
+            if not 0.0 <= value <= 1.0:
+                return {"ok": False, "detail": f"{key} must be between 0 and 1"}
+            numbers[key] = value
+        target_confidence = numbers["target_confidence"]
 
         if tune:
             suite = expanded_historical_cases() if expanded else default_historical_cases()
@@ -1227,12 +1246,8 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
                 target_confidence=target_confidence,
             )
         else:
-            raw_threshold = args.get("alert_threshold")
-            threshold = (
-                float(raw_threshold)
-                if raw_threshold is not None
-                else DEFAULT_BACKTEST_ALERT_THRESHOLD
-            )
+            raw_threshold = numbers["alert_threshold"]
+            threshold = raw_threshold if raw_threshold is not None else DEFAULT_BACKTEST_ALERT_THRESHOLD
             report = run_historical_backtest(
                 use_expanded_suite=expanded,
                 alert_threshold=threshold,
@@ -1362,6 +1377,7 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             limit = int(args.get("limit", 8))
         except (TypeError, ValueError):
             limit = 8
+        limit = max(1, min(limit, 25))  # same bounds as the HTTP route: 100000 was 132 KB
 
         data = top_gt_alerts(limit=limit)
         data["enabled"] = True
