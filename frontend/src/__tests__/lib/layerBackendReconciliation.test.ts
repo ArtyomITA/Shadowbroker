@@ -41,9 +41,10 @@ describe('layer backend reconciliation', () => {
 
   it('does not fight a non-default backend state after a healthy connection', async () => {
     const prefs = await import('@/lib/layerPreferences');
-    const desired = { ...prefs.getDefaultActiveLayers(), cctv: true };
+    // datacenters is off by default; cctv is on by default (a7ae2b0), so it would not differ from the defaults
+    const desired = { ...prefs.getDefaultActiveLayers(), datacenters: true };
     prefs.saveActiveLayers(desired);
-    const otherClientState = { ...desired, datacenters: true };
+    const otherClientState = { ...desired, power_plants: true };
 
     const fetchMock = vi
       .fn()
@@ -65,7 +66,7 @@ describe('layer backend reconciliation', () => {
 
   it('retries saved state after an observed backend outage', async () => {
     const prefs = await import('@/lib/layerPreferences');
-    const desired = { ...prefs.getDefaultActiveLayers(), cctv: true };
+    const desired = { ...prefs.getDefaultActiveLayers(), datacenters: true };
     prefs.saveActiveLayers(desired);
 
     const fetchMock = vi
