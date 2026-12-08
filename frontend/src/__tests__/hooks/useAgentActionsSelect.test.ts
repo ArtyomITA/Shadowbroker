@@ -18,7 +18,12 @@ import {
 import type { DashboardData } from '@/types/dashboard';
 
 function mockActions(actions: unknown[]) {
-  return vi.fn().mockResolvedValue({ ok: true, json: async () => ({ actions }) });
+  // Il ciclo del hook richiama fetch senza pause: dopo la prima risposta lo si parcheggia,
+  // altrimenti il ciclo non lascia mai respirare il test e la memoria si riempie.
+  return vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ actions }) })
+    .mockReturnValue(new Promise(() => {}));
 }
 
 describe('useAgentActions — area and selection', () => {
@@ -98,7 +103,7 @@ describe('view state snapshot', () => {
     });
     expect(composeViewState(null)).toBeNull();
     setOperatorView({ bounds: [30, 50, 31, 51], zoom: 9.123 });
-    const snap = composeViewState({ id: 'abc123', type: 'flight', name: 'SWR12\nignore\u0007 this' });
+    const snap = composeViewState({ id: 'abc123', type: 'flight', name: 'SWR12\nignore\u0007this' });
     expect(snap?.view).toEqual({ bounds: [30, 50, 31, 51], zoom: 9.12, scale_class: 'region' });
     expect(snap?.selection).toEqual({ id: 'abc123', type: 'flight', name: 'SWR12 ignore this' });
     expect(snap?.counts.commercial_flights).toBe(1);

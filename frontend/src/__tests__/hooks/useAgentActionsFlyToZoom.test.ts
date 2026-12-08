@@ -21,10 +21,12 @@ function readSource(rel: string): string {
 }
 
 function mockActions(actions: unknown[]) {
-  return vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ actions }),
-  });
+  // Il ciclo del hook richiama fetch senza pause: dopo la prima risposta lo si parcheggia,
+  // altrimenti il ciclo non lascia mai respirare il test e la memoria si riempie.
+  return vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ actions }) })
+    .mockReturnValue(new Promise(() => {}));
 }
 
 describe('useAgentActions — fly_to zoom', () => {
