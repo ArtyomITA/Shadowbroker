@@ -2354,7 +2354,7 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "place_pin",
                 "type": "write",
-                "description": "Place an intel pin on the map. The pin is visible to the operator in the UI immediately.",
+                "description": "Place an intel pin on the map. The pin is visible to the operator in the UI immediately. lat and lng are required (ok:false without them).",
                 "parameters": {
                     "lat": {"type": "float", "required": True, "description": "Latitude"},
                     "lng": {"type": "float", "required": True, "description": "Longitude"},
@@ -2373,7 +2373,7 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "delete_pin",
                 "type": "write",
-                "description": "Remove a pin from the map by its ID.",
+                "description": "Remove a pin from the map by its ID. ok:false when no pin has that ID.",
                 "parameters": {
                     "id": {"type": "string", "required": True, "description": "Pin ID to delete"},
                 },
@@ -2391,7 +2391,7 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "delete_layer",
                 "type": "write",
-                "description": "Delete a layer and all its pins.",
+                "description": "Delete a layer and all its pins. ok:false when no layer has that ID.",
                 "parameters": {
                     "id": {"type": "string", "required": True, "description": "Layer ID to delete"},
                 },

@@ -1554,6 +1554,16 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
     # -- Write commands (full access only) ---------------------------------
 
     if cmd == "place_pin":
+        # Vergilius: senza coordinate il pin finiva a 0,0 e il canale diceva ok
+        lat, lng = args.get("lat"), args.get("lng")
+        if lat is None or lng is None:
+            return {"ok": False, "detail": "lat and lng required"}
+        try:
+            lat, lng = float(lat), float(lng)
+        except (ValueError, TypeError):
+            return {"ok": False, "detail": "lat/lng must be numbers"}
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+            return {"ok": False, "detail": "lat/lng out of range"}
         from services.ai_intel_store import add_intel_pin
         pin = add_intel_pin(args)
         return {"ok": True, "data": pin}
@@ -1564,6 +1574,8 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             return {"ok": False, "detail": "pin id required"}
         from services.ai_intel_store import delete_intel_pin
         result = delete_intel_pin(pin_id)
+        if not result:
+            return {"ok": False, "detail": f"pin '{pin_id}' not found"}
         return {"ok": True, "data": result}
 
     if cmd == "inject_data":
@@ -1599,7 +1611,10 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         layer_id = str(args.get("layer_id", "") or args.get("id", "")).strip()
         if not layer_id:
             return {"ok": False, "detail": "layer_id required"}
-        from services.ai_intel_store import delete_intel_layer
+        from services.ai_intel_store import delete_intel_layer, get_intel_layers
+        # delete_layer ritorna 0 sia per un livello vuoto sia per uno che non c'e': prima si guarda se esiste
+        if not any(l["id"] == layer_id for l in get_intel_layers()):
+            return {"ok": False, "detail": f"layer '{layer_id}' not found"}
         removed = delete_intel_layer(layer_id)
         return {"ok": True, "data": {"layer_id": layer_id, "pins_removed": removed}}
 
