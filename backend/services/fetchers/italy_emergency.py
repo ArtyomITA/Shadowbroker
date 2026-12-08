@@ -35,6 +35,23 @@ _REGION_CENTRES = {
     "sicilia": (37.55, 14.20), "toscana": (43.45, 11.10), "trentinoaltoadige": (46.40, 11.30),
     "umbria": (42.95, 12.55), "valledaosta": (45.75, 7.40), "veneto": (45.65, 11.90),
 }
+# Each region's box (south, west, north, east): an alert covers the whole region, not just its centre,
+# so "an alert here" must also hold for a place far from the centre (Piacenza is in Emilia-Romagna).
+# shortcut: boxes written by hand from the regions' known extents, rounded outward to 0.1 degree (about 10 km);
+# a box is bigger than the region, so near a border the neighbour's alert can show too. Upgrade with real borders.
+_REGION_BOUNDS = {
+    "abruzzo": (41.6, 13.0, 42.9, 14.8), "basilicata": (39.8, 15.3, 41.2, 16.9),
+    "calabria": (37.9, 15.6, 40.2, 17.3), "campania": (39.9, 13.7, 41.6, 15.9),
+    "emiliaeromagna": (43.7, 9.2, 45.2, 12.8), "emiliaromagna": (43.7, 9.2, 45.2, 12.8),
+    "friuliveneziagiulia": (45.5, 12.3, 46.7, 14.0), "lazio": (40.7, 11.4, 42.9, 13.9),
+    "liguria": (43.7, 7.4, 44.7, 10.1), "lombardia": (44.6, 8.5, 46.7, 11.5),
+    "marche": (42.6, 12.1, 44.0, 14.0), "molise": (41.3, 13.9, 42.1, 15.2),
+    "piemonte": (44.0, 6.6, 46.5, 9.3), "puglia": (39.7, 14.9, 42.3, 18.6),
+    "sardegna": (38.8, 8.1, 41.4, 9.9), "sicilia": (36.6, 12.0, 38.9, 15.7),
+    "toscana": (42.2, 9.6, 44.5, 12.4), "trentinoaltoadige": (45.6, 10.3, 47.1, 12.5),
+    "umbria": (42.3, 11.8, 43.7, 13.3), "valledaosta": (45.4, 6.8, 46.0, 8.0),
+    "veneto": (44.7, 10.6, 46.7, 13.2),
+}
 _SEVERITY_LEVEL = {"minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 
 
@@ -96,9 +113,19 @@ def _region_key(name):
     return re.sub(r"[^a-z]", "", unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower())
 
 
-def _region_centre(name):
+def _region_lookup(table, name):
     key = _region_key(name)
-    return next((c for k, c in _REGION_CENTRES.items() if key.startswith(k)), None)
+    return next((v for k, v in table.items() if key.startswith(k)), None)
+
+
+def _region_centre(name):
+    return _region_lookup(_REGION_CENTRES, name)
+
+
+def _region_bounds(name):
+    """The region's box as {south, west, north, east}, or None for an unknown region."""
+    box = _region_lookup(_REGION_BOUNDS, name)
+    return dict(zip(("south", "west", "north", "east"), box)) if box else None
 
 
 def _parse_time(s):
@@ -160,6 +187,8 @@ def parse_meteoalarm(payload, now=None):
                     "country": "IT",
                     "lat": centre[0],
                     "lng": centre[1],
+                    # the whole region, so a proximity search finds the alert from any place inside it
+                    "bounds": _region_bounds(name),
                     # a point, not a polygon: the feed has no borders; the map fill layer skips it
                     "geometry": {"type": "Point", "coordinates": [centre[1], centre[0]]},
                     "source": METEOALARM_SOURCE,

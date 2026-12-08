@@ -185,6 +185,108 @@ def test_parse_meteoalarm_empty_and_malformed(payload):
     assert ie.parse_meteoalarm(payload, now=NOW) == []
 
 
+# ---------------------------------------------------------------- region boxes (T37, LEAD #915 a)
+# (region key, place, lat, lng): towns near the edges of each region, so a box that is too small shows up
+_PLACES = [
+    ("abruzzo", "L'Aquila", 42.35, 13.40), ("abruzzo", "Vasto", 42.12, 14.71), ("abruzzo", "Teramo", 42.66, 13.70),
+    ("basilicata", "Maratea", 39.99, 15.71), ("basilicata", "Matera", 40.67, 16.60), ("basilicata", "Potenza", 40.64, 15.80),
+    ("calabria", "Reggio Calabria", 38.11, 15.65), ("calabria", "Crotone", 39.08, 17.13), ("calabria", "Castrovillari", 39.81, 16.20),
+    ("campania", "Sapri", 40.07, 15.63), ("campania", "Napoli", 40.85, 14.27), ("campania", "Capri", 40.55, 14.24),
+    ("emiliaromagna", "Piacenza", 45.05, 9.70), ("emiliaromagna", "Rimini", 44.06, 12.57), ("emiliaromagna", "Bologna", 44.49, 11.34),
+    ("friuliveneziagiulia", "Trieste", 45.65, 13.78), ("friuliveneziagiulia", "Tarvisio", 46.50, 13.58), ("friuliveneziagiulia", "Pordenone", 45.96, 12.66),
+    ("lazio", "Viterbo", 42.42, 12.11), ("lazio", "Gaeta", 41.21, 13.57), ("lazio", "Ponza", 40.90, 12.96),
+    ("liguria", "Ventimiglia", 43.79, 7.61), ("liguria", "La Spezia", 44.10, 9.82), ("liguria", "Genova", 44.41, 8.93),
+    ("lombardia", "Livigno", 46.54, 10.14), ("lombardia", "Mantova", 45.16, 10.79), ("lombardia", "Milano", 45.46, 9.19),
+    ("marche", "Ascoli Piceno", 42.85, 13.58), ("marche", "Pesaro", 43.91, 12.91), ("marche", "Ancona", 43.62, 13.52),
+    ("molise", "Termoli", 42.00, 14.99), ("molise", "Isernia", 41.59, 14.23), ("molise", "Campobasso", 41.56, 14.66),
+    ("piemonte", "Domodossola", 46.12, 8.29), ("piemonte", "Cuneo", 44.38, 7.54), ("piemonte", "Torino", 45.07, 7.69),
+    ("puglia", "Santa Maria di Leuca", 39.80, 18.36), ("puglia", "Vieste", 41.88, 16.18), ("puglia", "Foggia", 41.46, 15.54),
+    ("sardegna", "Santa Teresa Gallura", 41.24, 9.19), ("sardegna", "Carloforte", 39.15, 8.31), ("sardegna", "Cagliari", 39.22, 9.12),
+    ("sicilia", "Messina", 38.19, 15.55), ("sicilia", "Capo Passero", 36.69, 15.14), ("sicilia", "Trapani", 38.02, 12.51),
+    ("toscana", "Massa", 44.04, 10.14), ("toscana", "Portoferraio", 42.81, 10.33), ("toscana", "Aulla", 44.20, 9.97),
+    ("trentinoaltoadige", "Brennero", 47.00, 11.50), ("trentinoaltoadige", "Riva del Garda", 45.89, 10.84), ("trentinoaltoadige", "San Candido", 46.73, 12.28),
+    ("umbria", "Orvieto", 42.72, 12.11), ("umbria", "Norcia", 42.79, 13.09), ("umbria", "Gubbio", 43.35, 12.58),
+    ("valledaosta", "Courmayeur", 45.80, 6.97), ("valledaosta", "Aosta", 45.74, 7.32), ("valledaosta", "Pont-Saint-Martin", 45.60, 7.80),
+    ("veneto", "Cortina d'Ampezzo", 46.54, 12.14), ("veneto", "Rovigo", 45.07, 11.79), ("veneto", "Verona", 45.44, 10.99),
+]
+
+
+def test_region_tables_agree_and_each_box_holds_its_centre():
+    assert set(ie._REGION_BOUNDS) == set(ie._REGION_CENTRES)
+    for key, (south, west, north, east) in ie._REGION_BOUNDS.items():
+        lat, lng = ie._REGION_CENTRES[key]
+        assert south < lat < north and west < lng < east, key
+        assert 0.3 < north - south < 3 and 0.3 < east - west < 4, key  # a region, not a country or a point
+    # "Emilia-Romagna" and "Emilia e Romagna" are two spellings of one region
+    assert ie._REGION_BOUNDS["emiliaeromagna"] == ie._REGION_BOUNDS["emiliaromagna"]
+    assert ie._REGION_CENTRES["emiliaeromagna"] == ie._REGION_CENTRES["emiliaromagna"]
+
+
+@pytest.mark.parametrize("key,place,lat,lng", _PLACES)
+def test_region_box_holds_known_places(key, place, lat, lng):
+    b = ie._region_bounds(key)
+    assert b["south"] <= lat <= b["north"] and b["west"] <= lng <= b["east"], place
+
+
+def test_region_bounds_unknown_region_and_spelling_variants():
+    assert ie._region_bounds("Atlantide") is None
+    assert ie._region_bounds("Emilia Romagna") == ie._region_bounds("Emilia-Romagna")
+    assert set(ie._region_bounds("Lazio")) == {"south", "west", "north", "east"}
+
+
+def test_parse_meteoalarm_items_carry_the_region_box():
+    out = ie.parse_meteoalarm({"warnings": [_warning(areas=("Emilia-Romagna", "Sardegna"))]}, now=NOW)
+    assert [o["bounds"] for o in out] == [
+        {"south": 43.7, "west": 9.2, "north": 45.2, "east": 12.8},
+        {"south": 38.8, "west": 8.1, "north": 41.4, "east": 9.9},
+    ]
+
+
+def _near(lat, lng, radius_km):
+    from services.telemetry import _nearby_items_from_layers
+
+    return _nearby_items_from_layers(lat=lat, lng=lng, radius_km=radius_km, layers=("weather_alerts",), limit_per_layer=5)
+
+
+def test_area_alert_is_found_from_far_inside_the_region_with_a_small_radius(layers):
+    from services.telemetry import _haversine_km
+
+    latest_data["weather_alerts"] = ie.parse_meteoalarm({"warnings": [_warning(areas=("Emilia-Romagna",))]}, now=NOW)
+    centre = latest_data["weather_alerts"][0]
+    piacenza = (45.05, 9.70)
+    # the old rule (distance from the centre) loses it: Piacenza is far from the region centre
+    assert _haversine_km(*piacenza, centre["lat"], centre["lng"]) > 100
+    found = _near(*piacenza, 30)
+    assert [x["id"] for x in found["weather_alerts"]] == [centre["id"]]
+    assert found["weather_alerts"][0]["distance_km"] == 0
+    # a far corner on the other side, still inside the region
+    assert _near(44.06, 12.57, 10)["weather_alerts"][0]["id"] == centre["id"]
+
+
+def test_area_alert_outside_the_box_is_measured_to_the_edge(layers):
+    latest_data["weather_alerts"] = ie.parse_meteoalarm({"warnings": [_warning(areas=("Emilia-Romagna",))]}, now=NOW)
+    milano = (45.46, 9.19)  # just north-west of the box, about 29 km from its corner
+    assert _near(*milano, 10) == {}
+    found = _near(*milano, 50)["weather_alerts"][0]
+    assert 20 < found["distance_km"] < 40
+    assert _near(41.9, 12.5, 50) == {}  # Rome is 200 km from it
+    # west and east of the box, inside its latitudes: the distance is to the edge, not zero
+    assert _near(45.07, 7.69, 50) == {}  # Torino, 1.5 degrees west of the box
+    assert 100 < _near(45.07, 7.69, 150)["weather_alerts"][0]["distance_km"] < 135
+    assert _near(44.5, 13.5, 30) == {}  # 0.7 degrees east of it
+    assert 45 < _near(44.5, 13.5, 80)["weather_alerts"][0]["distance_km"] < 65
+
+
+def test_items_without_a_box_still_use_the_point(layers):
+    latest_data["weather_alerts"] = [
+        {"id": "nws-1", "event": "Tornado Warning", "lat": 35.0, "lng": -97.0},
+        {"id": "bad-1", "event": "x", "lat": 35.0, "lng": -97.0, "bounds": {"south": 1}},
+        {"id": "bad-2", "event": "x", "lat": 35.0, "lng": -97.0, "bounds": {"south": 40, "west": 0, "north": 30, "east": 1}},
+    ]
+    assert [x["id"] for x in _near(35.1, -97.0, 30)["weather_alerts"]] == ["nws-1", "bad-1", "bad-2"]
+    assert _near(45.0, 9.0, 30) == {}
+
+
 # ---------------------------------------------------------------- fetchers (mocked network)
 @pytest.fixture
 def layers(monkeypatch):

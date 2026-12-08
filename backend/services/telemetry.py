@@ -1259,6 +1259,20 @@ def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def _distance_to_item_km(lat: float, lng: float, item: dict[str, Any], item_lat: float, item_lng: float) -> float:
+    """Distance from a point to an item: to its `bounds` box when it has one (0 inside), else to its point.
+
+    An area alert (a MeteoAlarm region) holds for every place inside it, not only near its centre.
+    shortcut: nearest box point found by clamping lat and lng, off by a few km at 100 km; fine for "is it here".
+    """
+    box = item.get("bounds")
+    if isinstance(box, dict):
+        south, west, north, east = (_coerce_float(box.get(k)) for k in ("south", "west", "north", "east"))
+        if None not in (south, west, north, east) and south <= north and west <= east:
+            return _haversine_km(lat, lng, min(max(lat, south), north), min(max(lng, west), east))
+    return _haversine_km(lat, lng, item_lat, item_lng)
+
+
 def _resolve_layers(
     requested: list[str] | tuple[str, ...] | None,
     alias_map: dict[str, str],
@@ -1738,7 +1752,7 @@ def _nearby_items_from_layers(
             item_lat, item_lng = _extract_coords(item)
             if item_lat is None or item_lng is None:
                 continue
-            distance = _haversine_km(lat, lng, item_lat, item_lng)
+            distance = _distance_to_item_km(lat, lng, item, item_lat, item_lng)
             if distance > radius_km:
                 continue
             matches.append(_project_context_item(layer, item, distance))
