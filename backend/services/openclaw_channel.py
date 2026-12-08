@@ -1586,10 +1586,19 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "data": dict(totals)}
 
     if cmd == "get_prediction_markets":
+        from services.prediction_markets_settings import prediction_markets_fetch_enabled
         from services.telemetry import get_cached_slow_telemetry_refs
         slow = get_cached_slow_telemetry_refs()
         markets = slow.get("prediction_markets", []) if slow else []
-        return {"ok": True, "data": markets}
+        out = {"ok": True, "data": markets, "enabled": bool(prediction_markets_fetch_enabled())}
+        if not markets:
+            # an empty list is not "no markets": the collection is an operator opt-in and is off by default
+            out["note"] = (
+                "prediction markets are loaded but empty"
+                if out["enabled"]
+                else "prediction markets are switched off by the operator (opt-in), nothing was collected"
+            )
+        return out
 
     if cmd == "get_ai_pins":
         from services.ai_intel_store import get_all_intel_pins
