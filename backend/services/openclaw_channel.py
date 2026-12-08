@@ -104,8 +104,6 @@ READ_COMMANDS = frozenset({
     "gt_dossier",
     "gt_analyze",
     "gt_backtest",
-    "gt_rolling_freeze",
-    "gt_rolling_label",
     "gt_rolling_backtest",
     "gt_micro_rolling",
     "gt_top_alerts",
@@ -113,10 +111,13 @@ READ_COMMANDS = frozenset({
     "infonet_status",
     "list_gates",
     "read_gate_messages",
-    "poll_dms",
 })
 
 WRITE_COMMANDS = frozenset({
+    # Vergilius: these three change state (a file on disk; the DM mailbox is emptied by the read), so full tier
+    "gt_rolling_freeze",
+    "gt_rolling_label",
+    "poll_dms",
     "place_pin",
     "inject_data",
     "take_snapshot",

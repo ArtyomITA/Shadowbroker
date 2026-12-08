@@ -227,12 +227,14 @@ def routing_manifest() -> dict[str, Any]:
                 "post_gate_message",
                 "cast_vote",
                 "send_dm",
+                "poll_dms",
+                "gt_rolling_freeze",
+                "gt_rolling_label",
             ],
             "infonet_reads": [
                 "infonet_status",
                 "list_gates",
                 "read_gate_messages",
-                "poll_dms",
             ],
         },
     }

@@ -17,7 +17,6 @@ INFONET_READS = frozenset({
     "infonet_status",
     "list_gates",
     "read_gate_messages",
-    "poll_dms",
 })
 
 INFONET_WRITES = frozenset({
@@ -26,6 +25,7 @@ INFONET_WRITES = frozenset({
     "post_gate_message",
     "cast_vote",
     "send_dm",
+    "poll_dms",  # empties the mailbox it reads
 })
 
 
