@@ -120,12 +120,78 @@ def _fetch_country_data(country_code: str) -> dict:
         res = fetch_with_curl(url, timeout=5)
         if res.status_code == 200:
             data = res.json()
-            if isinstance(data, list):
-                return data[0] if data and isinstance(data[0], dict) else {}
-            return data if isinstance(data, dict) else {}
+            record = data[0] if isinstance(data, list) and data else data
+            # A real record always has "population"; the shut-down v3.1 answers 200 with {"success": false, ...}.
+            if isinstance(record, dict) and "population" in record:
+                return record
     except (ConnectionError, TimeoutError, ValueError, KeyError, OSError) as e:
         logger.warning(f"RestCountries failed for {country_code}: {e}")
-    return {}
+    return _fetch_country_wikidata(country_code)
+
+
+def _flag_emoji(code: str) -> str:
+    return "".join(chr(0x1F1E6 + ord(c) - 65) for c in code)
+
+
+def _fetch_country_wikidata(country_code: str) -> dict:
+    """Same keys as restcountries, from Wikidata by ISO 3166-1 alpha-2 (P297). {} when it says nothing.
+
+    shortcut: official languages and the continent only (no subregion), as Wikidata lists them;
+    upgrade if a source with the old restcountries fields comes back.
+    """
+    code = (country_code or "").strip().upper()
+    if len(code) != 2 or not code.isascii() or not code.isalpha():
+        return {}
+
+    def named(kind: str, prop: str) -> str:
+        return (
+            f'{{ BIND("{kind}" AS ?kind) ?c wdt:{prop} ?x . '
+            f'?x rdfs:label ?label . FILTER(LANG(?label) = "en") }}'
+        )
+
+    sparql = f"""
+    SELECT ?kind ?label ?val ?date WHERE {{
+      ?c wdt:P297 "{code}" .
+      {{ BIND("official" AS ?kind) ?c wdt:P1448 ?label . FILTER(LANG(?label) = "en") }}
+      UNION {named("capital", "P36")}
+      UNION {named("lang", "P37")}
+      UNION {named("cur", "P38")}
+      UNION {named("region", "P30")}
+      UNION {{ BIND("area" AS ?kind) ?c p:P2046 ?s . ?s psn:P2046 ?n . ?n wikibase:quantityAmount ?val .
+              ?s wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) }}
+      UNION {{ BIND("pop" AS ?kind) ?c p:P1082 ?s . ?s ps:P1082 ?val .
+              ?s wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank)
+              OPTIONAL {{ ?s pq:P585 ?date }} }}
+    }} LIMIT 400
+    """
+    rows = fetch_wikidata_sparql_bindings(sparql)
+    if not rows:
+        return {}
+
+    def values(kind: str, field: str = "label") -> list:
+        return [r[field]["value"] for r in rows if r.get("kind", {}).get("value") == kind and field in r]
+
+    try:
+        pops = [
+            (r.get("date", {}).get("value", ""), float(r["val"]["value"]))
+            for r in rows
+            if r.get("kind", {}).get("value") == "pop" and "val" in r
+        ]
+        areas = [float(v) for v in values("area", "val")]
+    except (ValueError, KeyError):
+        return {}
+    currencies = {name: {"name": name[:1].upper() + name[1:]} for name in values("cur")}
+    return {
+        "source": "wikidata",
+        "name": {"official": next(iter(values("official")), "")},
+        "population": int(max(pops, key=lambda p: p[0])[1]) if pops else 0,  # latest dated value
+        "capital": values("capital")[:1],
+        "languages": {name: name for name in values("lang")},
+        "currencies": currencies,
+        "region": next(iter(values("region")), ""),
+        "area": round(max(areas) / 1e6) if areas else 0,  # Wikidata normalises to square metres
+        "flag": _flag_emoji(code),
+    }
 
 
 def _fetch_wikidata_leader(country_name: str) -> dict:
@@ -230,7 +296,7 @@ def get_region_dossier(lat: float, lng: float) -> dict:
         country_wiki_fut = pool.submit(_fetch_local_wiki_summary, country_name, "")
 
         try:
-            country_data = country_fut.result(timeout=6)
+            country_data = country_fut.result(timeout=14)  # restcountries 5 s, then Wikidata up to 8 s
         except Exception:  # Intentional: optional enrichment
             logger.warning("Country data fetch timed out or failed")
             country_data = {}
@@ -275,6 +341,7 @@ def get_region_dossier(lat: float, lng: float) -> dict:
         "country": {
             "name": country_data.get("name", {}).get("common", country_name),
             "official_name": country_data.get("name", {}).get("official", ""),
+            "source": country_data.get("source", "restcountries"),
             "leader": leader_data.get("leader", "Unknown"),
             "government_type": leader_data.get("government_type", "Unknown"),
             "population": country_data.get("population", 0),
