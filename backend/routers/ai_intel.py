@@ -1946,9 +1946,9 @@ async def agent_tool_manifest(request: Request):
                     "lng": {"type": "float", "required": True, "description": "Center longitude"},
                     "radius_km": {"type": "float", "required": False, "description": "Radius in km (default 50, max 5000)"},
                     "kinds": {"type": "array", "required": False, "description": "Kinds to count (default: all)"},
-                    "top": {"type": "integer", "required": False, "description": "Nearest items per kind (default 3, max 10)"},
+                    "limit": {"type": "integer", "required": False, "description": "Nearest items per kind (default 3, max 10)"},
                 },
-                "returns": "{center, radius_km, kinds: {kind: {n, of, near: [{id, name, km}]}}, no_data: [kind], unavailable: {kind: why}, near_cut_to}",
+                "returns": "{center, radius_km, kinds: {kind: {n, of, near: [{id, name, distance_km}]}}, no_data: [kind], unavailable: {kind: why}, near_cut_to}",
             },
             {
                 "name": "aggregate",
@@ -2901,7 +2901,7 @@ async def api_capabilities(request: Request):
                     "description": "Nearest public cameras to a point, by distance, from the camera DB (layer on or off).",
                 },
                 "near_summary": {
-                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 50)", "kinds": "list[str] (optional)", "top": "int (default 3)"},
+                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 50)", "kinds": "list[str] (optional)", "limit": "int (default 3)"},
                     "description": "Counts and nearest items per kind (mesh, APRS, KiwiSDR, scanners, cameras, bases, plants, blackouts) around a point, over all items.",
                 },
                 "aggregate": {

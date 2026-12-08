@@ -79,9 +79,9 @@ def test_nearest_come_out_in_distance_order_even_if_listed_last(layers):
     far = [_mesh(i, 41.9 + 0.3 + i * 0.01, 12.5) for i in range(20)]
     near = [_mesh(500 + i, 41.9 + i * 0.001, 12.5, name=f"close {i}") for i in range(3)]
     layers(sigint=far + near)
-    out = ns.near_summary(*ROME, radius_km=100, kinds="meshtastic", top=3)["kinds"]["meshtastic"]
+    out = ns.near_summary(*ROME, radius_km=100, kinds="meshtastic", limit=3)["kinds"]["meshtastic"]
     assert [p["name"] for p in out["near"]] == ["close 0", "close 1", "close 2"]
-    assert [p["km"] for p in out["near"]] == sorted(p["km"] for p in out["near"])
+    assert [p["distance_km"] for p in out["near"]] == sorted(p["distance_km"] for p in out["near"])
 
 
 def test_source_filter_keeps_mesh_aprs_and_js8call_apart(layers):
@@ -110,7 +110,7 @@ def test_items_without_position_count_in_total_only_and_empty_layers_are_listed(
     layers(kiwisdr=[{"name": "ghost", "url": "http://x"}, {"name": "here", "url": "http://y", "lat": 41.9, "lon": 12.5}],
            scanners=None, satnogs_stations=[])
     out = ns.near_summary(*ROME, kinds=["kiwisdr", "scanners", "satnogs"])
-    assert out["kinds"]["kiwisdr"] == {"n": 1, "of": 2, "near": [{"id": "http://y", "name": "here", "km": 0.0}]}
+    assert out["kinds"]["kiwisdr"] == {"n": 1, "of": 2, "near": [{"id": "http://y", "name": "here", "distance_km": 0.0}]}
     assert out["no_data"] == ["scanners", "satnogs"]
 
 
@@ -179,7 +179,7 @@ def test_answer_never_passes_1500_characters(layers):
         "power_plants": [{"name": "p" * 40, "lat": 41.9 + i * 0.001, "lng": 12.5} for i in range(60)],
     }
     layers(**many)
-    out = ns.near_summary(*ROME, radius_km=100, kinds=["meshtastic", "kiwisdr", "scanners", "bases", "power_plants"], top=10)
+    out = ns.near_summary(*ROME, radius_km=100, kinds=["meshtastic", "kiwisdr", "scanners", "bases", "power_plants"], limit=10)
     assert len(ns._render(out)) <= ns.CAP_CHARS
     assert out["near_cut_to"] < 10
     assert all(v["n"] == 60 for v in out["kinds"].values())  # i conteggi non si tagliano mai
@@ -248,6 +248,9 @@ def test_channel_commands_are_read_commands(layers, cam_db):
         assert cmd in READ_COMMANDS and cmd not in WRITE_COMMANDS and cmd in LATENCY_TIER_MS
     ok = _dispatch_command("near_summary", {"lat": 41.9, "lng": 12.5, "radius_km": 30, "kinds": ["cameras"]})
     assert ok["ok"] and ok["data"]["kinds"]["cameras"]["n"] == 3
+    one = _dispatch_command("near_summary", {"lat": 41.9, "lng": 12.5, "radius_km": 30, "kinds": ["cameras"], "limit": 1})
+    assert len(one["data"]["kinds"]["cameras"]["near"]) == 1  # `limit` come in find_cameras ed entities_near
+    assert "distance_km" in one["data"]["kinds"]["cameras"]["near"][0]
     assert _dispatch_command("near_summary", {"lat": 41.9})["ok"] is False
     bad = _dispatch_command("near_summary", {"lat": 41.9, "lng": 12.5, "kinds": ["ships"]})
     assert bad["ok"] is False and "unknown kind" in bad["detail"]

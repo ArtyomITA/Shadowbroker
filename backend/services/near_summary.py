@@ -152,17 +152,17 @@ def _render(result: dict[str, Any]) -> str:
     return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
 
 
-def near_summary(lat: Any, lng: Any, radius_km: Any = 50, kinds: Any = None, top: Any = 3) -> dict[str, Any]:
-    """Per ogni tipo: n nel raggio, of in tutto, near = i piu' vicini con id, nome e km. Tetto CAP_CHARS caratteri."""
+def near_summary(lat: Any, lng: Any, radius_km: Any = 50, kinds: Any = None, limit: Any = 3) -> dict[str, Any]:
+    """Per ogni tipo: n nel raggio, of in tutto, near = i piu' vicini con id, nome e distance_km. Tetto CAP_CHARS caratteri."""
     from services.telemetry import _coerce_float, get_latest_data_subset_refs
 
     lat, lng = _center(lat, lng)
     radius = _coerce_float(radius_km)
     radius = max(1.0, min(5000.0, 50.0 if radius is None else radius))
     try:
-        top = max(0, min(10, int(top)))
+        limit = max(0, min(10, int(limit)))
     except (TypeError, ValueError):
-        top = 3
+        limit = 3
     wanted = _parse_kinds(kinds)
     snap = get_latest_data_subset_refs(*{_LAYER_KINDS[k][0] for k in wanted if k in _LAYER_KINDS})
 
@@ -189,7 +189,7 @@ def near_summary(lat: Any, lng: Any, radius_km: Any = 50, kinds: Any = None, top
             entry = dict(counts)
             if keep and nearest[kind]:
                 entry["near"] = [
-                    {"id": p[0], "name": p[1], "km": round(d, 1)} for d, p in nearest[kind][:keep]
+                    {"id": p[0], "name": p[1], "distance_km": round(d, 1)} for d, p in nearest[kind][:keep]
                 ]
             kinds_out[kind] = entry
         result: dict[str, Any] = {"center": [round(lat, 4), round(lng, 4)], "radius_km": radius, "kinds": kinds_out}
@@ -199,7 +199,7 @@ def near_summary(lat: Any, lng: Any, radius_km: Any = 50, kinds: Any = None, top
             result["unavailable"] = unavailable
         return result
 
-    keep = top
+    keep = limit
     result = build(keep)
     while keep > 0 and len(_render(result)) > CAP_CHARS:
         keep -= 1
