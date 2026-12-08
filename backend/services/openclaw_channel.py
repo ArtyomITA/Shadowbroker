@@ -1643,6 +1643,13 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
     if cmd == "inject_data":
         layer = str(args.get("layer", "")).strip()
         items = args.get("items", [])
+        if str(args.get("mode", "")).strip().lower() == "clear":
+            # Vergilius: the way back for inject_data; removes only the injected items, never native ones. No layer = every injectable layer.
+            from services.ai_intel_store import _INJECTABLE_LAYERS, clear_injected_data
+            if layer and layer not in _INJECTABLE_LAYERS:
+                return {"ok": False, "detail": f"layer '{layer}' not injectable"}
+            cleared = clear_injected_data(layer)
+            return {"ok": True, "data": {"ok": True, "layer": layer or "all", "removed": cleared["removed"], "mode": "clear"}}
         if not layer or not items:
             return {"ok": False, "detail": "layer and items required"}
         from services.ai_intel_store import inject_layer_data

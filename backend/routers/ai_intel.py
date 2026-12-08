@@ -2401,10 +2401,11 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "inject_data",
                 "type": "write",
-                "description": "Push custom data items into a layer. Items appear as pins on the map.",
+                "description": "Push custom data items into a layer. Items appear as pins on the map. mode 'clear' takes the injected items back out (native items are never touched).",
                 "parameters": {
-                    "layer": {"type": "string", "required": True, "description": "Layer ID to inject into"},
-                    "items": {"type": "array", "required": True, "description": "Array of {lat, lng, label, description} objects"},
+                    "layer": {"type": "string", "required": True, "description": "Layer ID to inject into (with mode 'clear': optional, empty means every injectable layer)"},
+                    "items": {"type": "array", "required": True, "description": "Array of {lat, lng, label, description} objects (not needed with mode 'clear')"},
+                    "mode": {"type": "string", "required": False, "description": "'append' (default), 'replace' (swap the items injected before) or 'clear' (remove the injected items). Answer for clear: {ok, layer, removed, mode}"},
                 },
             },
             {
