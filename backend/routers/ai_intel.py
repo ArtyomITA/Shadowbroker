@@ -1893,9 +1893,9 @@ async def agent_tool_manifest(request: Request):
                     "query": {"type": "string", "required": True, "description": "Keyword, person, vessel, place, protest topic, owner, callsign, etc."},
                     "layers": {"type": "array", "required": False, "description": "Optional layer subset to constrain search. Omit to search the full universal index across telemetry."},
                     "limit": {"type": "integer", "required": False, "description": "Max results (default 25, max 100)"},
-                    "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields from each result and rounds lat/lng to 3 decimals. Response includes format: 'compressed_v1'."},
+                    "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields and the text 'NULL' from each result, rounds lat/lng to 3 decimals, and leaves out `groups` (each result keeps its own `group`) and `searched_layers`. Response includes format: 'compressed_v1'."},
                 },
-                "returns": "{results: [{source_layer, label, summary, type, id, lat, lng, time, score}], version: int, truncated: bool, searched_layers: [...]}",
+                "returns": "{results: [{source_layer, label, summary, type, id, lat, lng, time, score}], version: int, truncated: bool, searched_layers: [...]} (compact: results, version, truncated only)",
             },
             {
                 "name": "search_news",

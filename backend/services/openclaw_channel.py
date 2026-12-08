@@ -828,6 +828,20 @@ def _compact_query_result(result: Any) -> Any:
     return out
 
 
+def _compact_search_result(result: Any) -> Any:
+    """Vergilius: search_telemetry repeats every hit in `groups` and lists every searched layer; a hit keeps its own `group`. Rows from the cctv store carry the text "NULL" for a missing summary/type."""
+    out = _compact_query_result(result)
+    if not isinstance(out, dict):
+        return out
+    out = {k: v for k, v in out.items() if k not in ("groups", "searched_layers")}
+    if isinstance(out.get("results"), list):
+        out["results"] = [
+            {k: v for k, v in r.items() if not (isinstance(v, str) and v == "NULL")} if isinstance(r, dict) else r
+            for r in out["results"]
+        ]
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Command dispatcher
 # ---------------------------------------------------------------------------
@@ -1077,7 +1091,7 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             limit=args.get("limit", 25),
         )
         if _wants_compact(args):
-            return {"ok": True, "data": _compact_query_result(result), "format": "compressed_v1"}
+            return {"ok": True, "data": _compact_search_result(result), "format": "compressed_v1"}
         return {"ok": True, "data": result}
 
     if cmd == "search_news":
