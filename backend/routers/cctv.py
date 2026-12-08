@@ -632,7 +632,11 @@ def _clip_bytes(request: Request, target_url: str) -> bytes:
         ctype = str(resp.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
         if ctype and not (ctype.startswith("video/") or ctype in ("application/octet-stream", "binary/octet-stream")):
             raise HTTPException(status_code=415, detail="Upstream did not return a video clip")
-        if int(resp.headers.get("Content-Length") or 0) > _CLIP_MAX_BYTES:
+        try:
+            dichiarata = int(resp.headers.get("Content-Length") or 0)
+        except ValueError:  # header rotto: vale il tetto sulla lettura qui sotto
+            dichiarata = 0
+        if dichiarata > _CLIP_MAX_BYTES:
             raise HTTPException(status_code=413, detail="Clip over 8 MB")
         data = bytearray()
         for chunk in resp.iter_content(chunk_size=65536):

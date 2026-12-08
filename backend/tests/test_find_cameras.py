@@ -154,6 +154,8 @@ def test_clip_endpoint_by_id(cam_db, monkeypatch):
     assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 413
     up["r"] = _Up(b"x" * big)  # senza Content-Length ma troppo lunga
     assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 413 and up["r"].closed
+    up["r"] = _Up(b"MP4", length="abc")  # Content-Length rotto: non e' un 500
+    assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 200
     up["r"] = _Up(b"<html>", ctype="text/html")  # l'host risponde con una pagina
     assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 415
 
