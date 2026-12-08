@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from typing import Any
@@ -113,6 +114,21 @@ def join_infonet_swarm() -> dict[str, Any]:
     }
 
 
+# Windows drive paths and the usual POSIX roots. shortcut: a path with a space in a folder name keeps its tail, upgrade if one shows up.
+_LOCAL_PATH = re.compile(r"""(?<![\w.:/])(?:[A-Za-z]:[\x5c/]|/(?:home|Users|root|opt|var|srv|mnt|tmp|app)/)(?:[^\s\x5c/"'<>|]+[\x5c/])*[^\s\x5c/"'<>|]*""")
+
+
+def _hide_local_paths(value: Any) -> Any:
+    """Keep only the file name of a local disk path: the agent must not learn where the node lives (defect 13)."""
+    if isinstance(value, str):
+        return _LOCAL_PATH.sub(lambda m: re.split(r"[\x5c/]", m.group(0).rstrip("/\x5c"))[-1], value)
+    if isinstance(value, dict):
+        return {k: _hide_local_paths(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_hide_local_paths(v) for v in value]
+    return value
+
+
 def get_infonet_status() -> dict[str, Any]:
     from services.mesh.mesh_hashchain import infonet
     from services.wormhole_supervisor import get_wormhole_state
@@ -132,7 +148,7 @@ def get_infonet_status() -> dict[str, Any]:
         runtime = {}
         private_tier = "public_degraded"
 
-    return {
+    return _hide_local_paths({
         "ok": True,
         "chain": info,
         "valid": valid,
@@ -140,7 +156,7 @@ def get_infonet_status() -> dict[str, Any]:
         "private_lane_tier": private_tier,
         "wormhole": wormhole,
         "runtime": runtime,
-    }
+    })
 
 
 def list_gates() -> dict[str, Any]:
