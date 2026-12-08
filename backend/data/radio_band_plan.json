@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "checked": "2026-12-08",
+  "note": "Public bands only: broadcast, amateur, beacons, time signals, aviation and maritime weather. Frequencies come from the cited public listings; stations change schedules and some go off air.",
+  "entries": [
+    {
+      "id": "lw_broadcast",
+      "category": "broadcast",
+      "name": "Longwave broadcast (ITU Region 1)",
+      "range_khz": [
+        148.5,
+        283.5
+      ],
+      "mode": "am",
+      "what": "AM broadcast channels on longwave in Europe, Africa and the Middle East.",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "mw_broadcast",
+      "category": "broadcast",
+      "name": "Mediumwave broadcast (ITU Region 1)",
+      "range_khz": [
+        526.5,
+        1606.5
+      ],
+      "mode": "am",
+      "what": "AM broadcast channels on mediumwave; after dark stations are heard from hundreds of km away.",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "sw_49m",
+      "category": "broadcast",
+      "name": "Shortwave broadcast 49 m",
+      "range_khz": [
+        5900,
+        6200
+      ],
+      "mode": "am",
+      "what": "International shortwave broadcasting, a night band.",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "sw_41m",
+      "category": "broadcast",
+      "name": "Shortwave broadcast 41 m",
+      "range_khz": [
+        7200,
+        7450
+      ],
+      "mode": "am",
+      "what": "International shortwave broadcasting, a night band (7200-7450 kHz is broadcast in Region 1).",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "sw_31m",
+      "category": "broadcast",
+      "name": "Shortwave broadcast 31 m",
+      "range_khz": [
+        9400,
+        9900
+      ],
+      "mode": "am",
+      "what": "International shortwave broadcasting, busy day and night.",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "sw_25m",
+      "category": "broadcast",
+      "name": "Shortwave broadcast 25 m",
+      "range_khz": [
+        11600,
+        12100
+      ],
+      "mode": "am",
+      "what": "International shortwave broadcasting, mostly a daytime band.",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "sw_19m",
+      "category": "broadcast",
+      "name": "Shortwave broadcast 19 m",
+      "range_khz": [
+        15100,
+        15800
+      ],
+      "mode": "am",
+      "what": "International shortwave broadcasting, a daytime band that opens long distances.",
+      "source": "https://www.itu.int/en/ITU-R/terrestrial/broadcast/Pages/bands.aspx"
+    },
+    {
+      "id": "ham_80m",
+      "category": "amateur",
+      "name": "Amateur 80 m (IARU Region 1)",
+      "range_khz": [
+        3500,
+        3800
+      ],
+      "mode": "lsb",
+      "what": "Amateur radio: Morse, digital modes and voice (lower sideband below 10 MHz).",
+      "source": "https://iaru-r1.org/wiki/HF"
+    },
+    {
+      "id": "ham_40m",
+      "category": "amateur",
+      "name": "Amateur 40 m (IARU Region 1)",
+      "range_khz": [
+        7000,
+        7200
+      ],
+      "mode": "lsb",
+      "what": "Amateur radio: Morse, digital modes and voice (lower sideband below 10 MHz).",
+      "source": "https://iaru-r1.org/wiki/HF"
+    },
+    {
+      "id": "ham_20m",
+      "category": "amateur",
+      "name": "Amateur 20 m (IARU Region 1)",
+      "range_khz": [
+        14000,
+        14350
+      ],
+      "mode": "usb",
+      "what": "Amateur radio: the main long-distance daytime band; voice is upper sideband.",
+      "source": "https://iaru-r1.org/wiki/HF"
+    },
+    {
+      "id": "ham_10m",
+      "category": "amateur",
+      "name": "Amateur 10 m (IARU Region 1)",
+      "range_khz": [
+        28000,
+        29700
+      ],
+      "mode": "usb",
+      "what": "Amateur radio: opens with high solar activity; voice is upper sideband.",
+      "source": "https://iaru-r1.org/wiki/HF"
+    },
+    {
+      "id": "ham_ft8",
+      "category": "amateur",
+      "name": "FT8 digital calling frequencies",
+      "freqs_khz": [
+        3573,
+        7074,
+        10136,
+        14074,
+        18100,
+        21074,
+        24915,
+        28074
+      ],
+      "mode": "usb",
+      "what": "Dial frequencies of the FT8 digital mode (amateurs, 15-second slots): busy and always on, good for a signal check.",
+      "source": "https://www.onallbands.com/?p=4722"
+    },
+    {
+      "id": "ncdxf_beacons",
+      "category": "beacon",
+      "name": "NCDXF/IARU International Beacon Project",
+      "freqs_khz": [
+        14100,
+        18110,
+        21150,
+        24930,
+        28200
+      ],
+      "mode": "cw",
+      "what": "18 amateur beacons that take turns on five frequencies (10 s each, a 3-minute cycle): the standard way to check what a receiver can hear.",
+      "source": "https://www.iaru.org/on-the-air/beacons/"
+    },
+    {
+      "id": "wwv_time",
+      "category": "time_signal",
+      "name": "WWV time signal (USA)",
+      "freqs_khz": [
+        2500,
+        5000,
+        10000,
+        15000,
+        20000,
+        25000
+      ],
+      "mode": "am",
+      "what": "NIST station in Colorado: second ticks and a voice time announcement; strong where the path is open.",
+      "source": "https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv"
+    },
+    {
+      "id": "rwm_time",
+      "category": "time_signal",
+      "name": "RWM time signal (Russia)",
+      "freqs_khz": [
+        4996,
+        9996,
+        14996
+      ],
+      "mode": "cw",
+      "what": "Moscow standard frequency and time signal station, Morse carrier with second marks.",
+      "source": "https://en.wikipedia.org/wiki/RWM"
+    },
+    {
+      "id": "dcf77_time",
+      "category": "time_signal",
+      "name": "DCF77 time signal (Germany)",
+      "freqs_khz": [
+        77.5
+      ],
+      "mode": "am",
+      "what": "PTB longwave time signal from Mainflingen: the carrier is keyed every second; strong across Europe, so an easy check of the low end of a receiver.",
+      "source": "https://en.wikipedia.org/wiki/DCF77"
+    },
+    {
+      "id": "msf_time",
+      "category": "time_signal",
+      "name": "MSF time signal (UK)",
+      "freqs_khz": [
+        60
+      ],
+      "mode": "cw",
+      "what": "NPL longwave time signal from Anthorn: carrier with second marks, on air except for announced stops.",
+      "source": "https://www.cl.cam.ac.uk/~mgk25/time/lf-clocks/"
+    },
+    {
+      "id": "volmet_europe",
+      "category": "aero_weather",
+      "name": "HF VOLMET Shannon (Western Europe)",
+      "freqs_khz": [
+        3413,
+        5505,
+        8957,
+        13264
+      ],
+      "mode": "usb",
+      "what": "Aviation weather reports (METAR, TAF) read out for airports in Western Europe, in time slots; frequencies from public listings, some channels may be off air.",
+      "source": "https://wiki.radioreference.com/index.php/VOLMET"
+    },
+    {
+      "id": "volmet_northamerica",
+      "category": "aero_weather",
+      "name": "HF VOLMET New York and Gander (North Atlantic)",
+      "freqs_khz": [
+        3485,
+        6604,
+        10051,
+        13270
+      ],
+      "mode": "usb",
+      "what": "Aviation weather reports read out for North American airports, in time slots; frequencies from public listings, some channels may be off air.",
+      "source": "https://wiki.radioreference.com/index.php/VOLMET"
+    },
+    {
+      "id": "navtex_518",
+      "category": "maritime_weather",
+      "name": "NAVTEX 518 kHz (international, English)",
+      "freqs_khz": [
+        518
+      ],
+      "mode": "cw",
+      "what": "Maritime weather forecasts and navigational warnings in English, sent as a 100-baud data signal by coast stations (IMO NAVTEX manual, MSC.1/Circ.1403).",
+      "source": "https://en.wikipedia.org/wiki/NAVTEX"
+    },
+    {
+      "id": "navtex_490",
+      "category": "maritime_weather",
+      "name": "NAVTEX 490 kHz (national language)",
+      "freqs_khz": [
+        490
+      ],
+      "mode": "cw",
+      "what": "Maritime weather forecasts and navigational warnings in the national language, same 100-baud data signal (IMO NAVTEX manual, MSC.1/Circ.1403).",
+      "source": "https://en.wikipedia.org/wiki/NAVTEX"
+    }
+  ]
+}

@@ -71,6 +71,7 @@ READ_COMMANDS = frozenset({
     "near_summary",
     "aggregate",
     "radio_receivers_near",
+    "radio_band_plan",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1554,6 +1555,18 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             )
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
+        return {"ok": True, "data": result}
+
+    if cmd == "radio_band_plan":
+        from services.radio_band_plan import Refused, band_plan
+        try:
+            result = band_plan(category=args.get("category"), freq_khz=args.get("freq_khz"))
+        except Refused as exc:  # polizia, soccorsi, emergenza: fuori perimetro (prima di ValueError, ne e' la madre)
+            return {"ok": False, "detail": f"refused: {exc}"}
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except RuntimeError as exc:  # file del piano mancante o rotto
+            return {"ok": False, "detail": str(exc)}
         return {"ok": True, "data": result}
 
     if cmd == "osint_lookup":

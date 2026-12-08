@@ -38,6 +38,7 @@ LATENCY_TIER_MS: dict[str, int] = {
     "near_summary": 120,
     "aggregate": 150,
     "radio_receivers_near": 30,
+    "radio_band_plan": 30,
     "brief_area": 30,
     "get_layer_slice": 50,
     "correlate_entity": 15,

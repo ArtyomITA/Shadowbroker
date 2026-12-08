@@ -1976,6 +1976,16 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{center, radius_km, receivers: [{name, distance_km, free_slots, users, users_max, band_khz: [low, high], antenna, location, url, lat, lng}], count, matched, in_radius, free_slots_note, note?}",
             },
             {
+                "name": "radio_band_plan",
+                "type": "read",
+                "description": "Public radio frequencies worth listening to (listen only), each with its source: broadcast (long, medium and short wave), amateur bands, beacons, time signals, aviation weather (VOLMET) and maritime weather (NAVTEX). Filter by category or by a frequency in kHz. Reads a local list: it connects to nothing. Police, rescue and emergency radio is not in the plan and is refused.",
+                "parameters": {
+                    "category": {"type": "string", "required": False, "description": "broadcast, amateur, beacon, time_signal, aero_weather or maritime_weather (default: all)"},
+                    "freq_khz": {"type": "float", "required": False, "description": "Only the entries that cover this frequency in kHz (e.g. 10000 for the WWV time signal)"},
+                },
+                "returns": "{entries: [{id, category, name, freqs_khz or range_khz, mode, what, source}], count, total, categories, note}; count is how many matched, total the size of the plan: an empty list says so in note",
+            },
+            {
                 "name": "brief_area",
                 "type": "read",
                 "description": "Compact area briefing around a coordinate: nearby entities, optional topic news, and selected context layers. Use instead of pulling full fast+slow telemetry for a location question.",
@@ -2926,6 +2936,10 @@ async def api_capabilities(request: Request):
                 "radio_receivers_near": {
                     "args": {"lat": "float", "lng": "float", "radius_km": "float (default 300)", "limit": "int (default 5)", "min_free_slots": "int (default 1)", "freq_khz": "float (optional)"},
                     "description": "Public KiwiSDR receivers near a point, with free slots and band (reads the list only, no connection).",
+                },
+                "radio_band_plan": {
+                    "args": {"category": "str (broadcast|amateur|beacon|time_signal|aero_weather|maritime_weather, optional)", "freq_khz": "float (optional)"},
+                    "description": "Public radio frequencies to listen to (broadcast, amateur, beacons, time signals, VOLMET, NAVTEX), with sources; reads a local list.",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},
