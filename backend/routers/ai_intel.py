@@ -2203,7 +2203,7 @@ async def agent_tool_manifest(request: Request):
                 "type": "read",
                 "description": "Get signal intelligence counts: Meshtastic mesh nodes, APRS ham radio, JS8Call digital mode.",
                 "parameters": {},
-                "returns": "{meshtastic: N, aprs: N, js8call: N}",
+                "returns": "{total, meshtastic, meshtastic_live, meshtastic_map, aprs, js8call}",
             },
             {
                 "name": "get_prediction_markets",
@@ -2905,7 +2905,7 @@ async def api_capabilities(request: Request):
                     "description": "Incremental polling helper. Use with SSE layer_versions to fetch only changed layer slices.",
                 },
                 "get_report": {"args": {}, "description": "Combined fast + slow telemetry"},
-                "get_sigint_totals": {"args": {}, "description": "Meshtastic/APRS/JS8Call signal counts"},
+                "get_sigint_totals": {"args": {}, "description": "Meshtastic/APRS/JS8Call signal counts (total, meshtastic, meshtastic_live, meshtastic_map, aprs, js8call)"},
                 "get_prediction_markets": {"args": {}, "description": "Polymarket + Kalshi prediction markets"},
                 "get_ai_pins": {"args": {}, "description": "All intel pins placed on the map"},
                 "get_layers": {"args": {}, "description": "All pin layers"},

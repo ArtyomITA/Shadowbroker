@@ -1479,12 +1479,12 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
     if cmd == "get_sigint_totals":
         from services.telemetry import get_cached_telemetry_refs
         data = get_cached_telemetry_refs()
-        sigint = data.get("sigint", {}) if data else {}
-        totals = {}
-        for key in ("meshtastic", "aprs", "js8call"):
-            items = sigint.get(key, [])
-            totals[key] = len(items) if isinstance(items, list) else 0
-        return {"ok": True, "data": totals}
+        # Vergilius: i conteggi li calcola gia' il fetcher dei segnali (sigint_totals). Prima si leggeva
+        # "sigint" come un dizionario, ma ora e' una lista: il comando andava sempre in errore.
+        totals = data.get("sigint_totals") if data else None
+        if not isinstance(totals, dict) or not totals:
+            return {"ok": False, "detail": "sigint totals not loaded yet"}
+        return {"ok": True, "data": dict(totals)}
 
     if cmd == "get_prediction_markets":
         from services.telemetry import get_cached_slow_telemetry_refs
