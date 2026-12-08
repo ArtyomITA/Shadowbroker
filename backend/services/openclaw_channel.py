@@ -1822,8 +1822,20 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         preset = str(args.get("preset", "TRUE-COLOR")).upper()
         if preset not in ("TRUE-COLOR", "FALSE-COLOR", "NDVI", "MOISTURE-INDEX"):
             preset = "TRUE-COLOR"
-        # Build a Sentinel Hub Process API image URL via the existing backend proxy.
-        # The frontend will need CDSE credentials to be configured.
+        # Without CDSE keys on the server the panel shows true color for every preset (VERIFICA #765):
+        # say so, and push the preset the panel will really show.
+        from routers.tools import _resolve_sentinel_credentials
+
+        has_keys = all(_resolve_sentinel_credentials("", ""))
+        if has_keys:
+            note = f"Copernicus keys are set on the server: the panel asks Sentinel Hub for {preset}."
+        else:
+            note = (
+                "No Copernicus keys on the server: the panel shows the Sentinel-2 true color scene"
+                + (f", not {preset}" if preset != "TRUE-COLOR" else "")
+                + ". Describe it as true color."
+            )
+            preset = "TRUE-COLOR"
         # For the agent, we generate the tile request params so the frontend can fetch it.
         from routers.ai_intel import push_agent_action
         push_agent_action({
@@ -1839,8 +1851,7 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             "lat": lat,
             "lng": lng,
             "preset": preset,
-            "note": "Image will display if user has Copernicus CDSE credentials configured. "
-                    "Falls back to Sentinel-2 STAC (free) if not.",
+            "note": note,
         }}
 
     # -- SAR layer commands ------------------------------------------------

@@ -2419,15 +2419,13 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "show_sentinel",
                 "type": "write",
-                "description": "Display Sentinel Hub imagery with a specific analysis preset. Requires Copernicus CDSE credentials configured on the server. Falls back to free Sentinel-2 if not available.",
+                "description": "Show Sentinel-2 imagery of a point in the user's panel (true color). Index presets such as NDVI are not offered: they need Copernicus CDSE keys on the server, and without them the panel shows true color anyway.",
                 "parameters": {
                     "lat": {"type": "float", "required": True, "description": "Latitude of target location"},
                     "lng": {"type": "float", "required": True, "description": "Longitude of target location"},
-                    "preset": {"type": "string", "required": False, "description": "Imagery preset (default: TRUE-COLOR)",
-                               "enum": ["TRUE-COLOR", "FALSE-COLOR", "NDVI", "MOISTURE-INDEX"]},
                     "caption": {"type": "string", "required": False, "description": "Caption to display with the image"},
                 },
-                "example": {"cmd": "show_sentinel", "args": {"lat": 35.6892, "lng": 51.389, "preset": "NDVI", "caption": "Tehran vegetation index"}},
+                "example": {"cmd": "show_sentinel", "args": {"lat": 35.6892, "lng": 51.389, "caption": "Tehran, true color"}},
             },
             {
                 "name": "add_watch",
@@ -2989,12 +2987,11 @@ async def api_capabilities(request: Request):
                                    "Same display as right-click on the map. Image appears centered on screen.",
                 },
                 "show_sentinel": {
-                    "args": {"lat": "float", "lng": "float",
-                             "preset": "TRUE-COLOR|FALSE-COLOR|NDVI|MOISTURE-INDEX (default: TRUE-COLOR)",
-                             "caption": "str (optional)"},
-                    "description": "Show Copernicus Sentinel Hub imagery (requires user's CDSE credentials). "
-                                   "Falls back to free Sentinel-2 STAC. Presets: TRUE-COLOR (visible), "
-                                   "FALSE-COLOR (vegetation), NDVI (plant health), MOISTURE-INDEX (water stress).",
+                    "args": {"lat": "float", "lng": "float", "caption": "str (optional)"},
+                    "description": "Show Sentinel-2 imagery of a point in the user's panel (true color). "
+                                   "Index presets (NDVI, moisture, false color) are not offered: they need "
+                                   "Copernicus CDSE keys on the server, and without them the panel shows "
+                                   "true color anyway.",
                 },
                 "show_article": {
                     "args": {"query": "str (optional)", "url": "str (optional, exact link of a feed item)"},
