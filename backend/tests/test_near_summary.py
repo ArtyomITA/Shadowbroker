@@ -121,6 +121,23 @@ def test_hostile_node_names_are_one_short_line(layers):
     assert "\n" not in name and "\x1b" not in name
 
 
+def test_ids_of_trusted_layers_are_not_cut_but_open_network_ids_are(layers):
+    base = "http://receiver.example.org/" + "x" * 40  # i due url differiscono solo dopo il 30o carattere
+    layers(
+        kiwisdr=[
+            {"name": "a", "url": base + ":8073", "lat": 41.9, "lon": 12.5},
+            {"name": "b", "url": base + ":8074", "lat": 41.91, "lon": 12.5},
+        ],
+        power_plants=[{"name": "p" * 300, "lat": 41.9, "lng": 12.5}],
+        sigint=[{"source": "aprs", "callsign": "Z" * 50, "lat": 41.9, "lng": 12.5}],
+    )
+    out = ns.near_summary(*ROME, kinds=["kiwisdr", "power_plants", "aprs"])["kinds"]
+    assert [p["id"] for p in out["kiwisdr"]["near"]] == [base + ":8073", base + ":8074"]
+    assert len(out["power_plants"]["near"][0]["id"]) == ns.ID_MAX
+    assert len(out["power_plants"]["near"][0]["name"]) == ns.NAME_MAX
+    assert len(out["aprs"]["near"][0]["id"]) == ns.NAME_MAX
+
+
 def test_answer_never_passes_1500_characters(layers):
     many = {
         "sigint": [_mesh(i, 41.9 + i * 0.001, 12.5, name="n" * 40) for i in range(60)],

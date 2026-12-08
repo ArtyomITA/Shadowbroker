@@ -19,6 +19,10 @@ from typing import Any, Iterable, Iterator
 
 CAP_CHARS = 1500
 NAME_MAX = 30
+# Un id e' una chiave da riusare (url del ricevitore, nome della centrale): non si taglia a 30, solo un tetto largo.
+# Fanno eccezione le reti aperte, dove l'id e' testo di terzi.
+ID_MAX = 120
+_OPEN_KINDS = frozenset({"meshtastic", "aprs", "js8call", "psk_reporter"})
 # Un grado di latitudine vale almeno 110.5 km: la fascia di latitudine non scarta mai un punto dentro il raggio.
 _KM_PER_DEG_LAT = 110.5
 
@@ -41,17 +45,17 @@ KINDS = (*_LAYER_KINDS, "cameras")
 Point = tuple[str, str, float, float]  # id, nome, lat, lng
 
 
-def _clean(value: Any) -> str:
+def _clean(value: Any, limit: int = NAME_MAX) -> str:
     """Testo di una rete aperta (nomi dei nodi mesh): una riga, corto, senza caratteri di controllo."""
     text = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", str(value or ""))).strip()
-    return text[:NAME_MAX]
+    return text[:limit]
 
 
-def _first(item: dict[str, Any], fields: tuple[str, ...]) -> str:
+def _first(item: dict[str, Any], fields: tuple[str, ...], limit: int = NAME_MAX) -> str:
     for field in fields:
         value = item.get(field)
         if value not in (None, ""):
-            return _clean(value)
+            return _clean(value, limit)
     return ""
 
 
@@ -59,6 +63,7 @@ def _layer_points(kind: str, snap: dict[str, Any]) -> list[Point]:
     from services.telemetry import _extract_coords, _unwrap_layer_items
 
     layer, source, name_fields, id_fields = _LAYER_KINDS[kind]
+    id_limit = NAME_MAX if kind in _OPEN_KINDS else ID_MAX
     out: list[Point] = []
     for item in _unwrap_layer_items(snap.get(layer), layer):
         if not isinstance(item, dict):
@@ -69,7 +74,7 @@ def _layer_points(kind: str, snap: dict[str, Any]) -> list[Point]:
         if lat is None or lng is None:
             out.append(("", "", math.nan, math.nan))  # c'e' ma senza posizione: conta nel totale
             continue
-        out.append((_first(item, id_fields), _first(item, name_fields), lat, lng))
+        out.append((_first(item, id_fields, id_limit), _first(item, name_fields), lat, lng))
     return out
 
 
