@@ -1962,6 +1962,20 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{kind, by, total, top: [{n, center, place} or {agency, n}], other}",
             },
             {
+                "name": "radio_receivers_near",
+                "type": "read",
+                "description": "Public KiwiSDR receivers (volunteer web radios, listen only) nearest to a point, by distance in km, with free slots, covered band, antenna and web address. Reads the public receiver list only: it does not connect to any receiver. Police, emergency and rescue radio is out of scope.",
+                "parameters": {
+                    "lat": {"type": "float", "required": True, "description": "Center latitude"},
+                    "lng": {"type": "float", "required": True, "description": "Center longitude"},
+                    "radius_km": {"type": "float", "required": False, "description": "Search radius in km (default 300, max 5000)"},
+                    "limit": {"type": "integer", "required": False, "description": "Max receivers (default 5, max 20)"},
+                    "min_free_slots": {"type": "integer", "required": False, "description": "Only receivers with at least this many free listening slots (default 1; 0 lists full ones too)"},
+                    "freq_khz": {"type": "float", "required": False, "description": "Only receivers whose band covers this frequency in kHz (e.g. 7100 for the 40 m amateur band)"},
+                },
+                "returns": "{center, radius_km, receivers: [{name, distance_km, free_slots, users, users_max, band_khz: [low, high], antenna, location, url, lat, lng}], count, matched, in_radius, free_slots_note, note?}",
+            },
+            {
                 "name": "brief_area",
                 "type": "read",
                 "description": "Compact area briefing around a coordinate: nearby entities, optional topic news, and selected context layers. Use instead of pulling full fast+slow telemetry for a location question.",
@@ -2908,6 +2922,10 @@ async def api_capabilities(request: Request):
                 "aggregate": {
                     "args": {"kind": "str (default cameras)", "by": "str (grid|agency)", "cell_deg": "float (default 2)"},
                     "description": "Where a kind is concentrated: top 10 groups by agency or grid cell with place name.",
+                },
+                "radio_receivers_near": {
+                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 300)", "limit": "int (default 5)", "min_free_slots": "int (default 1)", "freq_khz": "float (optional)"},
+                    "description": "Public KiwiSDR receivers near a point, with free slots and band (reads the list only, no connection).",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},

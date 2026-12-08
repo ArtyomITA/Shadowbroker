@@ -70,6 +70,7 @@ READ_COMMANDS = frozenset({
     "find_cameras",
     "near_summary",
     "aggregate",
+    "radio_receivers_near",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1530,6 +1531,25 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # indice camere ancora in caricamento
             return {"ok": False, "detail": str(exc)}
+        return {"ok": True, "data": result}
+
+    if cmd == "radio_receivers_near":
+        from services.radio_receive import receivers_near
+        lat = args.get("lat")
+        lng = args.get("lng")
+        if lat is None or lng is None:
+            return {"ok": False, "detail": "lat and lng required"}
+        try:
+            result = receivers_near(
+                lat=lat,
+                lng=lng,
+                radius_km=args.get("radius_km"),
+                limit=args.get("limit"),
+                min_free_slots=args.get("min_free_slots"),
+                freq_khz=args.get("freq_khz"),
+            )
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
         return {"ok": True, "data": result}
 
     if cmd == "osint_lookup":
