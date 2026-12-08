@@ -2024,6 +2024,7 @@ def search_news(
             out.append(
                 {
                     "source_layer": "gdelt",
+                    "kind": "place",  # Vergilius: GDELT rows are place names with an event count, not articles
                     "title": props.get("title") or props.get("name") or "",
                     "summary": "",
                     "source": "GDELT",

@@ -1908,7 +1908,7 @@ async def agent_tool_manifest(request: Request):
                     "include_telegram": {"type": "boolean", "required": False, "description": "Include Telegram OSINT channel posts (default true)"},
                     "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields from each result and rounds lat/lng to 3 decimals. Response includes format: 'compressed_v1'."},
                 },
-                "returns": "{results: [{source_layer, title, summary, source, link, lat, lng, risk_score}], version: int, truncated: bool}",
+                "returns": "{results: [{source_layer, title, summary, source, link, lat, lng, risk_score}], version: int, truncated: bool}. A result with source_layer 'gdelt' also has kind 'place': it is a place name hit by events (risk_score = event count), not a news article; real articles come from news, crowdthreat, liveuamap, frontlines and telegram_osint.",
             },
             {
                 "name": "entities_near",
