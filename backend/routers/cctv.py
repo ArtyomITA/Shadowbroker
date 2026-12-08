@@ -620,3 +620,52 @@ async def cctv_snapshot(request: Request, id: str = Query(..., min_length=1, max
     if parsed.scheme not in ("http", "https") or not _cctv_host_allowed(parsed.hostname):
         raise HTTPException(status_code=403, detail="Camera host not allowed")
     return await asyncio.to_thread(_proxy_cctv_media_response, request, camera["media_url"])
+
+
+_CLIP_MAX_BYTES = 8 * 1024 * 1024  # le clip ASPI pesano ~1 MB; una clip da 200 MB non passa
+
+
+def _clip_bytes(request: Request, target_url: str) -> bytes:
+    """The whole clip file, at most _CLIP_MAX_BYTES, only if upstream says it is video (or plain bytes)."""
+    resp = _fetch_cctv_upstream_response(request, target_url, _cctv_proxy_profile_for_url(target_url))
+    try:
+        ctype = str(resp.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype and not (ctype.startswith("video/") or ctype in ("application/octet-stream", "binary/octet-stream")):
+            raise HTTPException(status_code=415, detail="Upstream did not return a video clip")
+        if int(resp.headers.get("Content-Length") or 0) > _CLIP_MAX_BYTES:
+            raise HTTPException(status_code=413, detail="Clip over 8 MB")
+        data = bytearray()
+        for chunk in resp.iter_content(chunk_size=65536):
+            data += chunk
+            if len(data) > _CLIP_MAX_BYTES:
+                raise HTTPException(status_code=413, detail="Clip over 8 MB")
+        return bytes(data)
+    finally:
+        resp.close()
+
+
+@router.get("/api/cctv/clip")
+@limiter.limit("30/minute")
+async def cctv_clip(request: Request, id: str = Query(..., min_length=1, max_length=120)):
+    """Vergilius: the short video file of a "clip" camera (ASPI mp4 and the like), by id from find_cameras, so the
+    assistant can take one frame from it. Same allow-list as /api/cctv/snapshot; the address stays on the server.
+    Files only: live streams (HLS, MJPEG) and pictures answer 415."""
+    import asyncio
+    from fastapi.responses import Response
+    from services.cctv_pipeline import get_camera_media
+
+    try:
+        camera = await asyncio.to_thread(get_camera_media, id)
+    except RuntimeError as exc:  # indice camere ancora in caricamento
+        raise HTTPException(status_code=503, detail=str(exc))
+    if not camera:
+        raise HTTPException(status_code=404, detail="No viewable camera with that id")
+    if camera["media_type"] != "video":
+        raise HTTPException(status_code=415, detail="This camera is not a video clip file")
+    from urllib.parse import urlparse
+    parsed = urlparse(camera["media_url"])
+    if parsed.scheme not in ("http", "https") or not _cctv_host_allowed(parsed.hostname):
+        raise HTTPException(status_code=403, detail="Camera host not allowed")
+    data = await asyncio.to_thread(_clip_bytes, request, camera["media_url"])
+    return Response(content=data, media_type="video/mp4",
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

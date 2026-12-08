@@ -115,6 +115,49 @@ def test_snapshot_endpoint_by_id(cam_db, monkeypatch):
     assert len(asked) == 1
 
 
+def test_clip_endpoint_by_id(cam_db, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from routers import cctv as cctv_router
+
+    class _Up:
+        def __init__(self, body, ctype="video/mp4", length=None):
+            self.body, self.closed = body, False
+            self.headers = {"Content-Type": ctype}
+            if length is not None:
+                self.headers["Content-Length"] = str(length)
+
+        def iter_content(self, chunk_size=65536):
+            for i in range(0, len(self.body), chunk_size):
+                yield self.body[i:i + chunk_size]
+
+        def close(self):
+            self.closed = True
+
+    asked, up = [], {"r": _Up(b"MP4DATA")}
+    monkeypatch.setattr(cctv_router, "_cctv_host_allowed", lambda host: host == "cams.example.org")
+    monkeypatch.setattr(cctv_router, "_fetch_cctv_upstream_response",
+                        lambda request, url, profile: asked.append(url) or up["r"])
+    app = FastAPI()
+    app.state.limiter = cctv_router.limiter
+    app.include_router(cctv_router.router)
+    client = TestClient(app)
+    ok = client.get("/api/cctv/clip", params={"id": "A-3"})
+    assert ok.status_code == 200 and ok.content == b"MP4DATA" and asked == ["https://cams.example.org/c.mp4"]
+    assert up["r"].closed
+    assert client.get("/api/cctv/clip", params={"id": "A-1"}).status_code == 415  # foto, non clip
+    assert client.get("/api/cctv/clip", params={"id": "ALPR-2"}).status_code == 404
+    assert client.get("/api/cctv/clip", params={"id": "NOPE"}).status_code == 404
+    assert len(asked) == 1
+    big = cctv_router._CLIP_MAX_BYTES + 1
+    up["r"] = _Up(b"", length=big)  # dichiarata troppo grande
+    assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 413
+    up["r"] = _Up(b"x" * big)  # senza Content-Length ma troppo lunga
+    assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 413 and up["r"].closed
+    up["r"] = _Up(b"<html>", ctype="text/html")  # l'host risponde con una pagina
+    assert client.get("/api/cctv/clip", params={"id": "A-3"}).status_code == 415
+
+
 def test_camera_index_serves_from_memory_and_refreshes_in_the_background(cam_db, monkeypatch):
     """Vergilius: una SELECT sul DB in ingestione e' rimasta ferma 124 s; dopo il primo caricamento non si tocca piu'."""
     cctv_pipeline.reset_camera_index()
