@@ -190,6 +190,7 @@ import { getLiveDataBounds } from '@/lib/liveDataViewport';
 import { MeasurementLayers } from '@/components/map/layers/MeasurementLayers';
 import { sameEntityId } from '@/components/map/featureIds';
 import { buildCctvProxyUrl } from '@/lib/cctvProxy';
+import { malwareSourceLabel } from '@/lib/malwareFeedLabel';
 import { sanitizeSubmarineCables } from '@/lib/submarineCables';
 import { CctvFullscreenModal } from '@/components/MaplibreViewer/CctvFullscreenModal';
 import { SatellitePopup } from '@/components/MaplibreViewer/popups/SatellitePopup';
@@ -5942,7 +5943,7 @@ const MaplibreViewer = ({
                   {threat.threat_type && <div className="map-popup-row">Type: <span className="text-white">{threat.threat_type}</span></div>}
                   {threat.country && <div className="map-popup-row">Country: <span className="text-white">{threat.country}</span></div>}
                   {threat.status && <div className="map-popup-row">Status: <span className="text-white">{threat.status}</span></div>}
-                  <div className="mt-1.5 text-[9px] tracking-wider text-gray-500">MALWARE C2 — FEODO / VIRIBACK / C2INTELFEEDS</div>
+                  <div className="mt-1.5 text-[9px] tracking-wider text-gray-500">MALWARE C2 — {malwareSourceLabel(data?.malware_threats).toUpperCase()}</div>
                 </div>
               </Popup>
             );
