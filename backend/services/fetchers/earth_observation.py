@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import time
 import heapq
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from services.network_utils import (
     external_curl_fallback_enabled,
@@ -31,6 +31,16 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Earthquakes (USGS)
 # ---------------------------------------------------------------------------
+def _usgs_time(ms):
+    """USGS gives epoch milliseconds; the layer carries ISO UTC like the INGV items. None when unknown."""
+    if isinstance(ms, bool) or not isinstance(ms, (int, float)):
+        return None
+    try:
+        return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 @with_retry(max_retries=1, base_delay=1)
 def fetch_earthquakes():
     from services.fetchers._store import is_any_active
@@ -53,6 +63,7 @@ def fetch_earthquakes():
                         "lat": lat,
                         "lng": lng,
                         "place": f["properties"]["place"],
+                        "time": _usgs_time(f["properties"].get("time")),
                         "source": "usgs",
                     }
                 )

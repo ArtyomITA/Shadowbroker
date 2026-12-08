@@ -70,7 +70,7 @@ def _num(x):
 
 
 def _same_quake(a, b):
-    """Same event seen by two networks: close in space and magnitude (USGS items carry no time)."""
+    """Same event seen by two networks: close in space and magnitude (the times are not compared)."""
     return (
         _num(a.get("mag")) and _num(b.get("mag")) and _num(a.get("lat")) and _num(a.get("lng"))
         and abs(a["lat"] - b["lat"]) <= 0.5 and abs(a["lng"] - b["lng"]) <= 0.5

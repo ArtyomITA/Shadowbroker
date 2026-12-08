@@ -379,7 +379,24 @@ def test_usgs_refresh_without_ingv_items_is_unchanged(monkeypatch, layers):
     usgs = {"features": [{"id": "a", "properties": {"mag": 3.0, "place": "p"}, "geometry": {"coordinates": [1.0, 2.0, 3]}}]}
     monkeypatch.setattr(earth_observation, "fetch_with_curl", lambda *a, **k: _resp(200, usgs))
     earth_observation.fetch_earthquakes()
-    assert latest_data["earthquakes"] == [{"id": "a", "mag": 3.0, "lat": 2.0, "lng": 1.0, "place": "p", "source": "usgs"}]
+    assert latest_data["earthquakes"] == [
+        {"id": "a", "mag": 3.0, "lat": 2.0, "lng": 1.0, "place": "p", "time": None, "source": "usgs"}
+    ]
+
+
+def test_usgs_quake_time_is_iso_utc_like_ingv(monkeypatch, layers):
+    def feature(fid, t):
+        props = {"mag": 3.0, "place": "p"}
+        if t != "absent":
+            props["time"] = t
+        return {"id": fid, "properties": props, "geometry": {"coordinates": [1.0, 2.0, 3]}}
+
+    usgs = {"features": [feature("ok", 1765200000000), feature("none", None), feature("junk", "ieri"),
+                         feature("huge", 10**30), feature("absent", "absent"), feature("bool", True)]}
+    monkeypatch.setattr(earth_observation, "fetch_with_curl", lambda *a, **k: _resp(200, usgs))
+    earth_observation.fetch_earthquakes()
+    times = {q["id"]: q["time"] for q in latest_data["earthquakes"]}
+    assert times == {"ok": "2025-12-08T13:20:00Z", "none": None, "junk": None, "huge": None, "absent": None, "bool": None}
 
 
 def _future(days=1):
