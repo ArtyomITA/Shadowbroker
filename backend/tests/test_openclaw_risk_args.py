@@ -62,6 +62,18 @@ def test_top_alerts_limit_is_bounded_like_the_http_route(gt_on):
         assert top.call_args.kwargs["limit"] == used, (asked, used)
 
 
+def test_top_alerts_offset_reaches_the_ranking_and_bad_values_mean_the_first_page(gt_on):
+    for asked, used in ((7, 7), ("12", 12), (0, 0), (-5, 0), ("x", 0), (None, 0), ([1], 0), (float("inf"), 0)):
+        args = {} if asked is None else {"offset": asked}
+        with patch("analytics.gt_alerts.top_gt_alerts", return_value={"alerts": []}) as top:
+            result = _dispatch_command("gt_top_alerts", args)
+        assert result["ok"] is True
+        assert top.call_args.kwargs["offset"] == used, (asked, used)
+    with patch("analytics.gt_alerts.top_gt_alerts", return_value={"alerts": []}) as top:
+        _dispatch_command("gt_top_alerts", {"limit": 3, "offset": 6})
+    assert top.call_args.kwargs == {"limit": 3, "offset": 6}
+
+
 def test_risk_heatmap_disabled_says_why(monkeypatch):
     monkeypatch.delenv("GT_ANALYTICS_ENABLED", raising=False)
     reset_gt_engine()

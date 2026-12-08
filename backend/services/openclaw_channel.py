@@ -1379,8 +1379,12 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError):
             limit = 8
         limit = max(1, min(limit, 25))  # same bounds as the HTTP route: 100000 was 132 KB
+        try:
+            offset = max(0, int(args.get("offset", 0)))  # the rest comes by pages: left_out says how many
+        except (TypeError, ValueError, OverflowError):
+            offset = 0
 
-        data = top_gt_alerts(limit=limit)
+        data = top_gt_alerts(limit=limit, offset=offset)
         data["enabled"] = True
         return {"ok": True, "data": data}
 

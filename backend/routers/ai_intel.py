@@ -2027,8 +2027,8 @@ async def agent_tool_manifest(request: Request):
                 "name": "gt_top_alerts",
                 "type": "read",
                 "description": "Top strategic-risk alerts ranked by score. Returns {enabled: false} when Strategic Risk Analytics is disabled (GT_ANALYTICS_ENABLED).",
-                "parameters": {"limit": {"type": "integer", "required": False, "description": "Max alerts (default 8)"}},
-                "returns": "{alerts, tracked_regions, engine_regions, plotted_regions, max_regions, note, enabled}",
+                "parameters": {"limit": {"type": "integer", "required": False, "description": "Max alerts (default 8, at most 25)"}, "offset": {"type": "integer", "required": False, "description": "Skip the first N ranked alerts: the rest comes by pages (left_out says how many are not shown)"}},
+                "returns": "{alerts, offset, shown, left_out, tracked_regions, engine_regions, plotted_regions, max_regions, note, enabled}",
             },
             {
                 "name": "gt_dossier",

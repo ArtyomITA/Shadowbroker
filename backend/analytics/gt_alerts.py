@@ -51,8 +51,9 @@ def parse_heatmap_alerts(
     heatmap: dict[str, Any] | None,
     *,
     limit: int = 8,
+    offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Return ranked alerts and count of regions plottable on the map."""
+    """Return ranked alerts (from `offset`) and count of regions plottable on the map."""
     features = (heatmap or {}).get("features") or []
     rows: list[dict[str, Any]] = []
 
@@ -96,11 +97,12 @@ def parse_heatmap_alerts(
         ),
         reverse=True,
     )
-    return rows[: max(1, limit)], len(rows)
+    start = max(0, offset)
+    return rows[start : start + max(1, limit)], len(rows)
 
 
-def top_gt_alerts(*, limit: int = 8) -> dict[str, Any]:
-    """Ranked top regions for API / OpenClaw."""
+def top_gt_alerts(*, limit: int = 8, offset: int = 0) -> dict[str, Any]:
+    """Ranked top regions for API / OpenClaw; `offset` skips the first ones, `left_out` counts what is not shown."""
     settings = get_gt_settings()
     engine = get_gt_engine()
     heatmap: dict[str, Any] = {"type": "FeatureCollection", "features": []}
@@ -111,8 +113,10 @@ def top_gt_alerts(*, limit: int = 8) -> dict[str, Any]:
         with engine._lock:  # noqa: SLF001 — intentional meta read
             engine_regions = len(engine._regions)
 
-    alerts, plotted = parse_heatmap_alerts(heatmap, limit=limit)
+    alerts, plotted = parse_heatmap_alerts(heatmap, limit=limit, offset=offset)
     tracked = len(heatmap.get("features") or [])
+    start = max(0, offset)
+    left_out = max(0, plotted - start - len(alerts))
 
     return {
         "alerts": alerts,
@@ -120,9 +124,17 @@ def top_gt_alerts(*, limit: int = 8) -> dict[str, Any]:
         "engine_regions": engine_regions,
         "plotted_regions": plotted,
         "max_regions": settings.max_heatmap_features,
+        "offset": start,
+        "shown": len(alerts),
+        "left_out": left_out,
         "note": (
             "Layer count is tracked GT regions (cap "
             f"{settings.max_heatmap_features}), not raw feed events. "
             "Only regions with valid coordinates appear on the map."
+            + (
+                f" {left_out} more ranked region(s) are not shown: call again with offset={start + len(alerts)}."
+                if left_out
+                else ""
+            )
         ),
     }
