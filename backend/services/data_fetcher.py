@@ -64,6 +64,7 @@ from services.fetchers.earth_observation import (  # noqa: F401
     fetch_viirs_change_nodes,
     fetch_uap_sightings,
 )
+from services.fetchers.italy_emergency import fetch_ingv_earthquakes, fetch_meteoalarm_italy  # noqa: F401
 from services.fetchers.infrastructure import (  # noqa: F401
     fetch_internet_outages,
     fetch_ripe_atlas_probes,
@@ -467,6 +468,7 @@ def update_slow_data():
     slow_funcs = [
         fetch_news,
         fetch_earthquakes,
+        fetch_ingv_earthquakes,  # Italy, same layer: INGV items win over a USGS twin
         fetch_firms_fires,
         fetch_firms_country_fires,
         fetch_weather,
@@ -890,6 +892,18 @@ def start_scheduler():
         id="weather_alerts",
         max_instances=1,
         misfire_grace_time=60,
+    )
+
+    # MeteoAlarm Italy (same weather_alerts layer, tagged source=MeteoAlarm) — every 10 minutes;
+    # the warnings change a few times a day.
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_meteoalarm_italy, "fetch_meteoalarm_italy"),
+        "interval",
+        minutes=10,
+        next_run_time=datetime.utcnow() + timedelta(seconds=60),
+        id="meteoalarm_italy",
+        max_instances=1,
+        misfire_grace_time=120,
     )
 
     # Road incidents, closures and work zones — every 5 minutes; the big
