@@ -115,7 +115,7 @@ def join_infonet_swarm() -> dict[str, Any]:
 
 
 # Windows drive paths and the usual POSIX roots. shortcut: a path with a space in a folder name keeps its tail, upgrade if one shows up.
-_LOCAL_PATH = re.compile(r"""(?<![\w.:/])(?:[A-Za-z]:[\x5c/]|/(?:home|Users|root|opt|var|srv|mnt|tmp|app)/)(?:[^\s\x5c/"'<>|]+[\x5c/])*[^\s\x5c/"'<>|]*""")
+_LOCAL_PATH = re.compile(r"""(?<![\w.:/])(?:file:/{2,3})?(?:[A-Za-z]:[\x5c/]|/(?:home|Users|root|opt|var|srv|mnt|tmp|app)/)(?:[^\s\x5c/"'<>|]+[\x5c/])*[^\s\x5c/"'<>|]*""")
 
 
 def _hide_local_paths(value: Any) -> Any:

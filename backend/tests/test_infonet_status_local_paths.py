@@ -19,6 +19,8 @@ WIN_PATH = BACKSLASH.join(["D:", "assistenteeee", "shadowbroker", "backend", "da
     ("bootstrap manifest not found: " + WIN_PATH, "bootstrap manifest not found: bootstrap_peers.json"),
     ("cannot open C:/Users/x/AppData/node.db now", "cannot open node.db now"),
     ("failed at /home/ubuntu/sb/data/peers.json.", "failed at peers.json."),
+    ("opened file:///C:/Users/x/AppData/node.db now", "opened node.db now"),
+    ("opened file:///home/ubuntu/sb/peers.json.", "opened peers.json."),
     ("http://participant.onion:8000", "http://participant.onion:8000"),
     ("https://example.org/home/a/b", "https://example.org/home/a/b"),
     ("onion sync requires Arti to be enabled", "onion sync requires Arti to be enabled"),
