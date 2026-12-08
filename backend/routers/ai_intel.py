@@ -1922,7 +1922,7 @@ async def agent_tool_manifest(request: Request):
                     "limit": {"type": "integer", "required": False, "description": "Max results (default 25, max 100)"},
                     "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields from each result and rounds lat/lng to 3 decimals. Response includes format: 'compressed_v1'."},
                 },
-                "returns": "{results: [{source_layer, label, lat, lng, distance_km, type, id}], version: int, truncated: bool}",
+                "returns": "{results: [{source_layer, label, lat, lng, distance_km, type, id}] (the nearest first, cut after sorting), version: int, truncated: bool, total_in_radius: int}",
             },
             {
                 "name": "find_cameras",

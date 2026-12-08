@@ -2385,7 +2385,7 @@ def entities_near(
         ("tracked_flights", "military_flights", "private_jets", "ships", "uavs", "satellites"),
     )
     snap = get_latest_data_subset_refs(*layers)
-    out: list[dict[str, Any]] = []
+    hits: list[tuple[float, str, dict[str, Any], float, float]] = []
 
     for layer in layers:
         items = _unwrap_layer_items(snap.get(layer), layer)
@@ -2400,35 +2400,42 @@ def entities_near(
             distance = _haversine_km(center_lat, center_lng, item_lat, item_lng)
             if distance > radius:
                 continue
-            out.append(
-                {
-                    "source_layer": layer,
-                    "label": item.get("callsign")
-                    or item.get("flight")
-                    or item.get("name")
-                    or item.get("shipName")
-                    or item.get("title")
-                    or item.get("id")
-                    or item.get("norad_id")
-                    or "",
-                    "lat": item_lat,
-                    "lng": item_lng,
-                    "distance_km": round(distance, 2),
-                    "type": item.get("type")
-                    or item.get("shipType")
-                    or item.get("category")
-                    or item.get("t")
-                    or "",
-                    "id": item.get("icao24")
-                    or item.get("mmsi")
-                    or item.get("id")
-                    or item.get("norad_id")
-                    or "",
-                }
-            )
-            if len(out) >= limit:
-                out.sort(key=lambda entry: entry.get("distance_km", 0))
-                return {"results": out, "version": get_data_version(), "truncated": True}
+            hits.append((distance, layer, item, item_lat, item_lng))
 
-    out.sort(key=lambda entry: entry.get("distance_km", 0))
-    return {"results": out, "version": get_data_version(), "truncated": False}
+    # Vergilius: si raccoglie tutto quello che sta nel raggio, si ordina e solo dopo si taglia
+    # (prima si usciva appena raggiunto il limite: i resi non erano i piu' vicini).
+    hits.sort(key=lambda hit: hit[0])
+    out: list[dict[str, Any]] = []
+    for distance, layer, item, item_lat, item_lng in hits[:limit]:
+        out.append(
+            {
+                "source_layer": layer,
+                "label": item.get("callsign")
+                or item.get("flight")
+                or item.get("name")
+                or item.get("shipName")
+                or item.get("title")
+                or item.get("id")
+                or item.get("norad_id")
+                or "",
+                "lat": item_lat,
+                "lng": item_lng,
+                "distance_km": round(distance, 2),
+                "type": item.get("type")
+                or item.get("shipType")
+                or item.get("category")
+                or item.get("t")
+                or "",
+                "id": item.get("icao24")
+                or item.get("mmsi")
+                or item.get("id")
+                or item.get("norad_id")
+                or "",
+            }
+        )
+    return {
+        "results": out,
+        "version": get_data_version(),
+        "truncated": len(hits) > limit,
+        "total_in_radius": len(hits),
+    }
