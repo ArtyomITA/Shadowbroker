@@ -372,13 +372,14 @@ def test_ingv_replaces_a_usgs_twin_and_usgs_refresh_keeps_ingv(monkeypatch, laye
     earth_observation.fetch_earthquakes()
     ids = [q["id"] for q in latest_data["earthquakes"]]
     assert ids == ["us-japan", "ingv-9"]  # INGV item survives the USGS refresh; the twin is not duplicated
+    assert [q["source"] for q in latest_data["earthquakes"]] == ["usgs", "INGV"]  # every quake names its network
 
 
 def test_usgs_refresh_without_ingv_items_is_unchanged(monkeypatch, layers):
     usgs = {"features": [{"id": "a", "properties": {"mag": 3.0, "place": "p"}, "geometry": {"coordinates": [1.0, 2.0, 3]}}]}
     monkeypatch.setattr(earth_observation, "fetch_with_curl", lambda *a, **k: _resp(200, usgs))
     earth_observation.fetch_earthquakes()
-    assert latest_data["earthquakes"] == [{"id": "a", "mag": 3.0, "lat": 2.0, "lng": 1.0, "place": "p"}]
+    assert latest_data["earthquakes"] == [{"id": "a", "mag": 3.0, "lat": 2.0, "lng": 1.0, "place": "p", "source": "usgs"}]
 
 
 def _future(days=1):

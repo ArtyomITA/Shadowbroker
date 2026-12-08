@@ -53,6 +53,7 @@ def fetch_earthquakes():
                         "lat": lat,
                         "lng": lng,
                         "place": f["properties"]["place"],
+                        "source": "usgs",
                     }
                 )
     except (ConnectionError, TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
