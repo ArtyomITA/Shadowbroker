@@ -1973,8 +1973,10 @@ async def agent_tool_manifest(request: Request):
                     "query": {"type": "string", "required": False, "description": "Optional topic/news keyword for the area brief"},
                     "limit": {"type": "integer", "required": False, "description": "Max nearby entities (default 25)"},
                     "context_limit": {"type": "integer", "required": False, "description": "Max records from each context layer (default 10)"},
+                    "context": {"type": "boolean", "required": False, "description": "Set false to leave out context_layers: weather_alerts, earthquakes, internet_outages and sar_anomalies are world-wide, NOT filtered by the area, and they are most of the answer (default true)"},
+                    "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields from nearby and topic_news, rounds lat/lng to 3 decimals, and drops available_layers, layer_versions and requested_layers from context_layers. Response includes format: 'compressed_v1'."},
                 },
-                "returns": "{center, radius_km, nearby, topic_news, context_layers}",
+                "returns": "{center, radius_km, nearby, topic_news, context_layers (absent when context is false)}",
             },
             {
                 "name": "osint_lookup",

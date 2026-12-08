@@ -1413,18 +1413,23 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         )
         topic = str(args.get("query", "") or args.get("topic", "") or "").strip()
         news = search_news(query=topic, limit=10) if topic else {"results": [], "truncated": False}
-        layers = ["weather_alerts", "earthquakes", "internet_outages", "sar_anomalies"]
-        context = get_layer_slice(layers=layers, limit_per_layer=args.get("context_limit", 10))
-        return {
-            "ok": True,
-            "data": {
-                "center": {"lat": float(lat), "lng": float(lng)},
-                "radius_km": float(radius_km),
-                "nearby": nearby,
-                "topic_news": news,
-                "context_layers": context,
-            },
+        compact = _wants_compact(args)
+        data = {
+            "center": {"lat": float(lat), "lng": float(lng)},
+            "radius_km": float(radius_km),
+            "nearby": _compact_query_result(nearby) if compact else nearby,
+            "topic_news": _compact_query_result(news) if compact else news,
         }
+        # Vergilius: the four context layers are world-wide, not filtered by the area (about 12000 of 14000 characters); context:false leaves them out.
+        if args.get("context", True) not in (False, "false", "no", "0"):
+            layers = ["weather_alerts", "earthquakes", "internet_outages", "sar_anomalies"]
+            context = get_layer_slice(layers=layers, limit_per_layer=args.get("context_limit", 10))
+            if compact and isinstance(context, dict):
+                context = {k: v for k, v in context.items() if k not in ("available_layers", "layer_versions", "requested_layers")}
+            data["context_layers"] = context
+        if compact:
+            return {"ok": True, "data": data, "format": "compressed_v1"}
+        return {"ok": True, "data": data}
 
     if cmd == "what_changed":
         from services.telemetry import get_layer_slice, get_telemetry_summary
