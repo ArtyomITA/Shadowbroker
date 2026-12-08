@@ -172,6 +172,7 @@ def read_gate_messages(
     decrypt: bool = False,
 ) -> dict[str, Any]:
     from services.mesh.mesh_hashchain import gate_store
+    from services.mesh.mesh_reputation import gate_manager
 
     gate_key = str(gate_id or "").strip().lower()
     if not gate_key:
@@ -197,6 +198,8 @@ def read_gate_messages(
                 )
                 if decrypted.get("ok"):
                     item["plaintext"] = decrypted.get("plaintext", "")
+                else:
+                    item["decrypt_error"] = str(decrypted.get("detail") or "decrypt failed")
             except Exception as exc:
                 item["decrypt_error"] = str(exc)
             out.append(item)
@@ -206,6 +209,8 @@ def read_gate_messages(
     return {
         "ok": True,
         "gate": gate_key,
+        # a name nobody created reads as an empty gate: say so, or "no messages" hides a typo
+        "known_gate": gate_key in gate_manager.gates,
         "count": len(out),
         "cursor": cursor,
         "messages": out,

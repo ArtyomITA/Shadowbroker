@@ -2454,9 +2454,13 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         from services.openclaw_infonet import read_gate_messages
 
         gate_id = str(args.get("gate_id", "") or args.get("gate", "")).strip()
+        try:
+            limit = int(args.get("limit", 20) or 20)
+        except (TypeError, ValueError):
+            return {"ok": False, "detail": "limit must be an integer"}
         return read_gate_messages(
             gate_id,
-            limit=int(args.get("limit", 20) or 20),
+            limit=limit,
             decrypt=bool(args.get("decrypt", False)),
         )
 
