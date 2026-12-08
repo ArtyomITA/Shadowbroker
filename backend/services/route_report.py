@@ -270,6 +270,19 @@ def parse_latlon(text: str) -> tuple[float, float] | None:
     return None
 
 
+def _geocode_fallback(text: str) -> dict[str, Any] | None:
+    """Nominatim, used only when the main geocoder is down (it has no other source)."""
+    try:
+        from services.geocode import search_geocode
+
+        hits = search_geocode(text, limit=1)
+    except Exception:
+        return None
+    if not hits:
+        return None
+    return {"name": hits[0].get("label") or text, "lat": hits[0]["lat"], "lon": hits[0]["lng"]}
+
+
 def geocode(text: str, fetch: Fetch = _default_fetch) -> dict[str, Any]:
     """Turn a place name (or 'lat,lon') into {name, lat, lon}."""
     text = (text or "").strip()
@@ -281,8 +294,15 @@ def geocode(text: str, fetch: Fetch = _default_fetch) -> dict[str, Any]:
     if direct:
         return {"name": f"{direct[0]:.5f}, {direct[1]:.5f}", "lat": direct[0], "lon": direct[1]}
     url = f"{geocoder_url()}?{urlencode({'q': text, 'limit': 1, 'lang': 'en'})}"
-    res = fetch(url, timeout=15)
-    if getattr(res, "status_code", 0) != 200:
+    try:
+        res = fetch(url, timeout=15)
+        ok = getattr(res, "status_code", 0) == 200
+    except Exception:  # circuit breaker open, timeout, DNS: the geocoder is down
+        ok = False
+    if not ok:
+        fallback = _geocode_fallback(text)
+        if fallback:
+            return fallback
         raise RouteReportError(f"could not look up '{text}' right now")
     feats = (res.json() or {}).get("features") or []
     if not feats:

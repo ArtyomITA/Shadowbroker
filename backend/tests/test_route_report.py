@@ -207,3 +207,58 @@ def test_agent_command_reports_errors_plainly(monkeypatch):
     monkeypatch.setattr(rr, "report_from_store", boom)
     res = openclaw_channel._dispatch_command("route_report", {"from": "x", "to": "y"})
     assert res == {"ok": False, "detail": "no place found for 'x'"}
+
+
+def _photon_down_fetch(kind):
+    def fetch(url, method="GET", json_data=None, timeout=20):
+        if kind == "raise":
+            raise OSError("Circuit breaker open for photon.komoot.io")
+        return _Res(503, {})
+    return fetch
+
+
+@pytest.mark.parametrize("kind", ["raise", "status"])
+def test_geocode_falls_back_to_nominatim_when_photon_is_down(monkeypatch, kind):
+    import services.geocode as geo
+
+    seen = []
+
+    def fake_search(query, limit=5, local_only=False):
+        seen.append((query, limit))
+        return [{"label": "Milano, Lombardia, Italia", "lat": 45.4641, "lng": 9.1919}]
+
+    monkeypatch.setattr(geo, "search_geocode", fake_search)
+    place = rr.geocode("Milano", _photon_down_fetch(kind))
+    assert place == {"name": "Milano, Lombardia, Italia", "lat": 45.4641, "lon": 9.1919}
+    assert seen == [("Milano", 1)]
+
+
+def test_geocode_fallback_empty_keeps_the_could_not_look_up_error(monkeypatch):
+    import services.geocode as geo
+
+    monkeypatch.setattr(geo, "search_geocode", lambda *a, **k: [])
+    with pytest.raises(rr.RouteReportError, match="could not look up 'Milano'"):
+        rr.geocode("Milano", _photon_down_fetch("raise"))
+
+    def boom(*a, **k):
+        raise RuntimeError("nominatim broke")
+
+    monkeypatch.setattr(geo, "search_geocode", boom)
+    with pytest.raises(rr.RouteReportError, match="could not look up 'Milano'"):
+        rr.geocode("Milano", _photon_down_fetch("status"))
+
+
+def test_geocode_fallback_not_used_when_photon_answers(monkeypatch):
+    import services.geocode as geo
+
+    asked = []  # a raise would be swallowed by the fallback's own try, so record the call
+
+    def spy(*a, **k):
+        asked.append(a)
+        return []
+
+    monkeypatch.setattr(geo, "search_geocode", spy)
+    assert rr.geocode("Denver", _fake_fetch([]))["lat"] == 39.70
+    with pytest.raises(rr.RouteReportError, match="no place found"):
+        rr.geocode("Nowhere at all", _fake_fetch([]))
+    assert asked == []
