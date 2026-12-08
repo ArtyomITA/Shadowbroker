@@ -138,6 +138,38 @@ def test_ids_of_trusted_layers_are_not_cut_but_open_network_ids_are(layers):
     assert len(out["aprs"]["near"][0]["id"]) == ns.NAME_MAX
 
 
+def test_point_lists_are_built_once_per_source_list(layers, monkeypatch):
+    items = [{"name": f"k{i}", "url": f"http://k{i}", "lat": 41.9 + i * 0.01, "lon": 12.5} for i in range(3)]
+    layers(kiwisdr=items)
+    built = []
+    real = ns._build_layer_points
+    monkeypatch.setattr(ns, "_build_layer_points", lambda *a, **k: built.append(1) or real(*a, **k))
+
+    def count():
+        return ns.near_summary(*ROME, kinds=["kiwisdr"])["kinds"]["kiwisdr"]["n"]
+
+    assert count() == 3 and count() == 3
+    assert len(built) == 1  # la seconda chiamata riusa i punti
+    layers(kiwisdr=items[:2])  # il fetcher sostituisce la lista: si ricostruisce
+    assert count() == 2 and len(built) == 2
+    items[:] = items + [{"name": "k9", "url": "http://k9", "lat": 41.9, "lon": 12.5}]
+    layers(kiwisdr=items)
+    assert count() == 4 and len(built) == 3
+    items.append({"name": "k10", "url": "http://k10", "lat": 41.9, "lon": 12.5})  # stessa lista, piu' lunga
+    assert count() == 5 and len(built) == 4
+
+
+def test_camera_points_are_built_once_per_index(layers, cam_db, monkeypatch):
+    built = []
+    real = cctv_pipeline.viewable_camera_points
+    monkeypatch.setattr(cctv_pipeline, "viewable_camera_points", lambda: built.append(1) or real())
+    first = ns.near_summary(*ROME, kinds=["cameras"])["kinds"]["cameras"]
+    assert ns.near_summary(*ROME, kinds=["cameras"])["kinds"]["cameras"] == first and len(built) == 1
+    cctv_pipeline.reset_camera_index()  # indice nuovo: si ricostruisce
+    ns.near_summary(*ROME, kinds=["cameras"])
+    assert len(built) == 2
+
+
 def test_answer_never_passes_1500_characters(layers):
     many = {
         "sigint": [_mesh(i, 41.9 + i * 0.001, 12.5, name="n" * 40) for i in range(60)],

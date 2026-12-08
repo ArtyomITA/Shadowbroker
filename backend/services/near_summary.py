@@ -44,6 +44,9 @@ KINDS = (*_LAYER_KINDS, "cameras")
 
 Point = tuple[str, str, float, float]  # id, nome, lat, lng
 
+# tipo -> (lista sorgente, sua lunghezza, punti): costruire i punti di 100mila elementi costava circa un secondo a chiamata.
+_POINTS_CACHE: dict[str, tuple[Any, int, list[Point]]] = {}
+
 
 def _clean(value: Any, limit: int = NAME_MAX) -> str:
     """Testo di una rete aperta (nomi dei nodi mesh): una riga, corto, senza caratteri di controllo."""
@@ -59,13 +62,34 @@ def _first(item: dict[str, Any], fields: tuple[str, ...], limit: int = NAME_MAX)
     return ""
 
 
+def _cached(kind: str, source: list[Any], build: Callable[[], list[Point]]) -> list[Point]:
+    # shortcut: la chiave e' l'identita' e la lunghezza della lista sorgente. I fetcher sostituiscono le liste
+    # (fetchers/_store.py), non le modificano: una modifica sul posto che tiene la stessa lunghezza non si vede.
+    # Da cambiare con un contatore di versione se un fetcher comincia a modificare sul posto.
+    hit = _POINTS_CACHE.get(kind)
+    if hit and hit[0] is source and hit[1] == len(source):
+        return hit[2]
+    points = build()
+    _POINTS_CACHE[kind] = (source, len(source), points)
+    return points
+
+
 def _layer_points(kind: str, snap: dict[str, Any]) -> list[Point]:
-    from services.telemetry import _extract_coords, _unwrap_layer_items
+    from services.telemetry import _unwrap_layer_items
 
     layer, source, name_fields, id_fields = _LAYER_KINDS[kind]
     id_limit = NAME_MAX if kind in _OPEN_KINDS else ID_MAX
+    items = _unwrap_layer_items(snap.get(layer), layer)
+    return _cached(kind, items, lambda: _build_layer_points(items, source, name_fields, id_fields, id_limit))
+
+
+def _build_layer_points(
+    items: list[Any], source: str | None, name_fields: tuple[str, ...], id_fields: tuple[str, ...], id_limit: int
+) -> list[Point]:
+    from services.telemetry import _extract_coords
+
     out: list[Point] = []
-    for item in _unwrap_layer_items(snap.get(layer), layer):
+    for item in items:
         if not isinstance(item, dict):
             continue
         if source and str(item.get("source") or "").lower() != source:
@@ -79,9 +103,14 @@ def _layer_points(kind: str, snap: dict[str, Any]) -> list[Point]:
 
 
 def _camera_points() -> list[Point]:
-    from services.cctv_pipeline import viewable_camera_points
+    from services.cctv_pipeline import _camera_index, viewable_camera_points
 
-    return [(cid, _clean(name), lat, lng) for cid, _agency, lat, lng, name in viewable_camera_points()]
+    rows = _camera_index()  # alza RuntimeError finche' l'indice si carica; si sostituisce a ogni aggiornamento
+    return _cached(
+        "cameras",
+        rows,
+        lambda: [(cid, _clean(name), lat, lng) for cid, _agency, lat, lng, name in viewable_camera_points()],
+    )
 
 
 def _points(kind: str, snap: dict[str, Any]) -> list[Point]:
