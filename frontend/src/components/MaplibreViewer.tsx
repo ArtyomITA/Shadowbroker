@@ -5926,6 +5926,28 @@ const MaplibreViewer = ({
             );
           })()}
 
+        {/* Malware C2 popup: the click already selects type 'malware' (props from buildMalwareGeoJSON), only the card was missing */}
+        {selectedEntity?.type === 'malware' &&
+          (() => {
+            const threat = data?.malware_threats?.threats?.find((t) => sameEntityId(t.id, selectedEntity.id));
+            if (!threat) return null;
+            const accent = '#ff1744';
+            return (
+              <Popup longitude={threat.lng} latitude={threat.lat} closeButton={false} closeOnClick={false} onClose={() => onEntityClick?.(null)} className="threat-popup" maxWidth="260px">
+                <div className="map-popup bg-[#1a1035] min-w-[200px]" style={{ borderColor: `${accent}66` }}>
+                  <div className="map-popup-title pb-1" style={{ color: accent, borderBottom: `1px solid ${accent}33` }}>
+                    {threat.malware} — C2
+                  </div>
+                  <div className="map-popup-row">IP: <span className="text-white font-mono">{threat.ip}{threat.port ? `:${threat.port}` : ''}</span></div>
+                  {threat.threat_type && <div className="map-popup-row">Type: <span className="text-white">{threat.threat_type}</span></div>}
+                  {threat.country && <div className="map-popup-row">Country: <span className="text-white">{threat.country}</span></div>}
+                  {threat.status && <div className="map-popup-row">Status: <span className="text-white">{threat.status}</span></div>}
+                  <div className="mt-1.5 text-[9px] tracking-wider text-gray-500">MALWARE C2 — FEODO / VIRIBACK / C2INTELFEEDS</div>
+                </div>
+              </Popup>
+            );
+          })()}
+
         {/* Volcano popup */}
         {selectedEntity?.type === 'volcano' &&
           (() => {
