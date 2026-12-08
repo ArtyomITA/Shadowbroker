@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlparse, urlunparse, quote
 from services.network_utils import fetch_with_curl
 import logging
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Iterator, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -3375,6 +3375,16 @@ def _camera_index() -> list:
 
         threading.Thread(target=_refresh, name="camera-index-refresh", daemon=True).start()
     return rows
+
+
+def viewable_camera_points() -> Iterator[Tuple[str, str, float, float, str]]:
+    """(id, agenzia, lat, lon, nome) di ogni telecamera vedibile, dall'indice in memoria.
+
+    Stesso filtro di find_cameras_near. Alza RuntimeError finche' l'indice si sta caricando.
+    """
+    for cid, agency, clat, clon, facing, mtype, murl, _hay in _camera_index():
+        if _FIND_CAMERA_KINDS.get(str(mtype or _detect_media_type(murl)).lower()):
+            yield cid, agency or "", clat, clon, facing or ""
 
 
 def viewable_cameras() -> List[Dict[str, Any]]:

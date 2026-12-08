@@ -1938,6 +1938,30 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{cameras: [{id, name, source, lat, lng, distance_km, media_type, snapshot: image|clip}], count, matched, radius_km}",
             },
             {
+                "name": "near_summary",
+                "type": "read",
+                "description": "What is around a point, counted on the server over ALL items: per kind how many are inside the radius, how many in total, and the nearest ones in distance order. Kinds: meshtastic, aprs, js8call, kiwisdr, scanners, satnogs, tinygs, psk_reporter, bases, power_plants, blackout, cameras. At most about 1500 characters.",
+                "parameters": {
+                    "lat": {"type": "float", "required": True, "description": "Center latitude"},
+                    "lng": {"type": "float", "required": True, "description": "Center longitude"},
+                    "radius_km": {"type": "float", "required": False, "description": "Radius in km (default 50, max 5000)"},
+                    "kinds": {"type": "array", "required": False, "description": "Kinds to count (default: all)"},
+                    "top": {"type": "integer", "required": False, "description": "Nearest items per kind (default 3, max 10)"},
+                },
+                "returns": "{center, radius_km, kinds: {kind: {n, of, near: [{id, name, km}]}}, no_data: [kind], unavailable: {kind: why}, near_cut_to}",
+            },
+            {
+                "name": "aggregate",
+                "type": "read",
+                "description": "Where a kind is concentrated: the 10 biggest groups, by source agency (cameras only) or by grid cell with the place name from the local geocoder.",
+                "parameters": {
+                    "kind": {"type": "string", "required": False, "description": "Kind as in near_summary (default cameras)"},
+                    "by": {"type": "string", "required": False, "description": "grid (default) or agency (cameras only)"},
+                    "cell_deg": {"type": "float", "required": False, "description": "Grid cell size in degrees (default 2, from 0.5 to 30)"},
+                },
+                "returns": "{kind, by, total, top: [{n, center, place} or {agency, n}], other}",
+            },
+            {
                 "name": "brief_area",
                 "type": "read",
                 "description": "Compact area briefing around a coordinate: nearby entities, optional topic news, and selected context layers. Use instead of pulling full fast+slow telemetry for a location question.",
@@ -2875,6 +2899,14 @@ async def api_capabilities(request: Request):
                 "find_cameras": {
                     "args": {"lat": "float", "lng": "float", "radius_km": "float (default 10)", "query": "str (optional)", "limit": "int (default 8)"},
                     "description": "Nearest public cameras to a point, by distance, from the camera DB (layer on or off).",
+                },
+                "near_summary": {
+                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 50)", "kinds": "list[str] (optional)", "top": "int (default 3)"},
+                    "description": "Counts and nearest items per kind (mesh, APRS, KiwiSDR, scanners, cameras, bases, plants, blackouts) around a point, over all items.",
+                },
+                "aggregate": {
+                    "args": {"kind": "str (default cameras)", "by": "str (grid|agency)", "cell_deg": "float (default 2)"},
+                    "description": "Where a kind is concentrated: top 10 groups by agency or grid cell with place name.",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},

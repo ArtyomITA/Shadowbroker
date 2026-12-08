@@ -68,6 +68,8 @@ READ_COMMANDS = frozenset({
     "search_news",
     "entities_near",
     "find_cameras",
+    "near_summary",
+    "aggregate",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1416,6 +1418,31 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         except RuntimeError as exc:  # indice camere ancora in caricamento
             return {"ok": False, "detail": str(exc)}
         return {"ok": True, "data": result}
+
+    if cmd in ("near_summary", "aggregate"):
+        from services import near_summary as ns
+        try:
+            if cmd == "near_summary":
+                if args.get("lat") is None or args.get("lng") is None:
+                    return {"ok": False, "detail": "lat and lng required"}
+                data = ns.near_summary(
+                    lat=args.get("lat"),
+                    lng=args.get("lng"),
+                    radius_km=args.get("radius_km", 50),
+                    kinds=args.get("kinds"),
+                    top=args.get("top", 3),
+                )
+            else:
+                data = ns.aggregate(
+                    kind=args.get("kind", "cameras"),
+                    by=args.get("by", "grid"),
+                    cell_deg=args.get("cell_deg", 2),
+                )
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except RuntimeError as exc:  # indice camere ancora in caricamento
+            return {"ok": False, "detail": str(exc)}
+        return {"ok": True, "data": data}
 
     if cmd == "osint_lookup":
         from services.osint.openclaw_recon import run_osint_lookup
