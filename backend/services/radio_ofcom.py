@@ -1,0 +1,115 @@
+"""Radio, T45: il registro delle licenze Ofcom (Wireless Telegraphy Register, Regno Unito) letto dal file su disco.
+
+Il file lo scarica l'utente dalla pagina di avvio (radio_dati, 53 MB, sull'unita' E:). Qui solo la lettura: una zona
+(centro e raggio) diventa l'elenco delle licenze con siti e frequenze. Le licenze di persone fisiche (e le righe che il registro segna come non pubblicabili) NON escono: si
+contano soltanto, perche' la Open Government Licence non copre i dati personali. Stdlib; un file che non e' quello
+atteso e' un errore dichiarato, mai una zona vuota."""
+
+from __future__ import annotations
+
+import csv
+import math
+import re
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+NEED = ("Licence Number", "Frequency (Hz)", "Station Type", "Channel Width (Hz)", "Antenna ERP", "Antenna ERP Unit", "Antenna ERP Type",
+        "Emission Code", "Licencee Surname", "Licencee Company", "Product Description", "Latitude(Deg)", "Longitude(Deg)", "Publishable")
+CACHE_TTL_S, CACHE_MAX = 3600.0, 16
+_PERSON_TITLE = re.compile(r"^(mr|mrs|ms|miss|mx|dr|prof|sir|lady|lord)\b\.?\s", re.I)
+# un nome con titolo ("Sir Robert McAlpine Limited", "Lady Lumley's School") e' una ditta o un ente, non una persona
+_ORG_WORD = re.compile(r"\b(ltd|limited|plc|llp|llc|inc|school|academy|college|trust|museum|council|church|laboratories|company|group|"
+                       r"services|foundation|university|hospital|partnership|association|club|society|sons)\b", re.I)
+_scan_lock = threading.Lock()  # una lettura alla volta: 1,6 s di CPU, non serve farne due insieme
+_cache: dict[tuple, tuple[float, dict[str, Any]]] = {}
+
+
+def _blank(value: str) -> bool:
+    return value.strip() in ("", "-")
+
+
+def is_person(surname: str, company: str) -> bool:
+    """True se la licenza e' di una persona fisica: ha un cognome, oppure il nome e' un nome proprio con titolo e senza parole da ente.
+    Un nome di persona scritto come ragione sociale senza titolo non si distingue da una ditta: il registro non lo dice."""
+    if not _blank(surname):
+        return True
+    return bool(_PERSON_TITLE.match(company.strip())) and not _ORG_WORD.search(company)
+
+
+def _float(value: str) -> float | None:
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str, Any]:
+    """Le licenze con almeno un sito nel raggio, senza le persone fisiche. Solleva OSError (file) o ValueError (formato)."""
+    from services.telemetry import _haversine_km
+
+    stat = path.stat()
+    key = (str(path), stat.st_mtime_ns, stat.st_size, round(lat, 4), round(lng, 4), radius_km)
+    now = time.monotonic()
+    hit = _cache.get(key)
+    if hit and now - hit[0] < CACHE_TTL_S:
+        return hit[1]
+    dlat = radius_km / 111.0
+    dlng = radius_km / (111.0 * max(math.cos(math.radians(lat)), 0.05))
+    licences: dict[str, dict[str, Any]] = {}
+    private: set[str] = set()
+    without_coordinates = 0
+    with _scan_lock, open(path, encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        head = next(reader, None) or []
+        missing = [name for name in NEED if name not in head]
+        if missing:
+            raise ValueError(f"the file is not the Ofcom register: column {missing[0]!r} is missing")
+        ix = {name: head.index(name) for name in NEED}
+        last = max(ix.values())
+        i_lat, i_lng = ix["Latitude(Deg)"], ix["Longitude(Deg)"]
+        for row in reader:
+            if len(row) <= last:
+                continue
+            la, lo = _float(row[i_lat]), _float(row[i_lng])
+            if la is None or lo is None:
+                without_coordinates += 1
+                continue
+            if abs(la - lat) > dlat or abs(lo - lng) > dlng:
+                continue
+            dist = _haversine_km(lat, lng, la, lo)
+            if dist > radius_km:
+                continue
+            number = row[ix["Licence Number"]]
+            if number in private:
+                continue
+            # una persona fisica, o una riga che il registro stesso segna come non pubblicabile: contata, mai elencata
+            if row[ix["Publishable"]].strip().lower() == "no" or is_person(row[ix["Licencee Surname"]], row[ix["Licencee Company"]]):
+                private.add(number)
+                licences.pop(number, None)
+                continue
+            rec = licences.get(number)
+            if rec is None:
+                rec = licences[number] = {"licence": number, "operator": row[ix["Licencee Company"]].strip(), "product": row[ix["Product Description"]].strip(),
+                                          "sites": {}, "tx": set(), "rx": set(), "other": set(), "widths_hz": set(), "emissions": set(), "erp_w": None}
+            site = (round(la, 5), round(lo, 5))
+            rec["sites"][site] = round(dist, 1)
+            hz = _float(row[ix["Frequency (Hz)"]])
+            if hz is not None and hz > 0:
+                rec[{"T": "tx", "R": "rx"}.get(row[ix["Station Type"]].strip(), "other")].add(int(hz))
+            width = _float(row[ix["Channel Width (Hz)"]])
+            if width:
+                rec["widths_hz"].add(int(width))
+            if not _blank(row[ix["Emission Code"]]):
+                rec["emissions"].add(row[ix["Emission Code"]].strip())
+            erp = _float(row[ix["Antenna ERP"]])
+            if erp is not None and row[ix["Antenna ERP Unit"]].strip() == "W" and row[ix["Antenna ERP Type"]].strip() == "E":
+                rec["erp_w"] = erp if rec["erp_w"] is None else max(rec["erp_w"], erp)
+    out = {"licences": list(licences.values()), "private_hidden": len(private), "without_coordinates": without_coordinates,
+           "file_date": time.strftime("%Y-%m-%d", time.gmtime(stat.st_mtime))}
+    if len(_cache) >= CACHE_MAX:
+        _cache.pop(next(iter(_cache)))
+    _cache[key] = (now, out)
+    return out

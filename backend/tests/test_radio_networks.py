@@ -567,7 +567,7 @@ def test_manifest_lists_radio_networks_near_and_no_stale_refusal():
     root = Path(__file__).resolve().parents[1]
     text = (root / "routers" / "ai_intel.py").read_text(encoding="utf-8")
     assert len(re.findall(r'"name": "radio_networks_near"', text)) == 1 and len(re.findall(r'"radio_networks_near": \{', text)) == 1
-    entry = text[text.index('"name": "radio_networks_near"'):][:4500]
+    entry = text[text.index('"name": "radio_networks_near"'):][:7000]
     assert "does NOT mean an empty zone" in entry and "complete (false when a source did not answer)" in entry and "works_now (null)" in entry
     assert "reason (timeout, busy, unreachable, refused, bad_answer, too_big, cooling_down, no_place, error)" in entry
     for name in ("rete", "category", "digital", "encrypted", "limit", "offset", "radius_km"):

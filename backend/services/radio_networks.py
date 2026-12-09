@@ -6,7 +6,9 @@ Fonti senza chiave, una richiesta alla volta per fonte, con cache e un User-Agen
   ponti radioamatoriali, aeronautica). Dice che li' c'e' una rete e chi la gestisce; la frequenza solo dove il tag
   o la tabella dei fatti con fonte la danno.
 - RadioID (ponti DMR radioamatoriali), per citta' del punto: l'elenco non ha coordinate.
-Fuori da queste fonti: i registri delle licenze (FCC ULS, Ofcom, ISED sono file grandi, non scaricati) e gli
+- Ofcom (Regno Unito, T45): il registro delle licenze letto dal file su disco (radio_dati), solo organizzazioni; le
+  licenze di persone fisiche si contano e non si mostrano.
+Fuori da queste fonti: gli altri registri delle licenze (FCC ULS, ISED sono file grandi, non scaricati) e gli
 scanner (OpenMHz, RadioReference: chiave o blocco). Un elenco vuoto qui NON dice che in zona non ci sia niente:
 una fonte che non risponde e' scritta come errore, mai come zona vuota.
 """
@@ -25,6 +27,7 @@ from typing import Any
 import requests
 
 from services.near_summary import _center, _clean
+from services import radio_ofcom
 from services.radio_band_plan import RETE_PRIVATE, RETE_PUBLIC, RETE_UNKNOWN, rete_fields
 from services.radio_receive import _number
 
@@ -41,6 +44,21 @@ CACHE_TTL_S = 3600.0
 COOLDOWN_S = 60.0  # dopo un errore la fonte non si richiama per un minuto
 MIN_GAP_S = {"osm": 5.0, "radioid": 3.0, "nominatim": 1.1}
 SOURCES_ENV = "RADIO_NETWORKS_SOURCES"  # elenco separato da virgole; vuoto = spento
+SOURCE_NAMES = ("osm", "radioid", "ofcom")
+FREQ_CAP = 30  # frequenze per elenco e per licenza (trasmette, riceve, altre); il resto e' contato in `frequencies_more`
+OFCOM_BOX = (49.5, 61.5, -9.0, 2.5)  # lat min, lat max, lng min, lng max: fuori da qui il registro Ofcom non si legge
+OFCOM_ID = "ofcom_wtr"
+OFCOM_URL = "https://www.ofcom.org.uk/spectrum/information/data/wireless-telegraphy-licences-data"
+OFCOM_LICENCE = ("Open Government Licence v3.0 (data.gov.uk lists the Wireless Telegraphy Register under it, publisher Ofcom; Ofcom's own page "
+                 "was not readable by an automated reader). Contains public sector information licensed under the Open Government Licence v3.0. "
+                 "The licence does not cover personal data: licences of private individuals are not shown")
+# categoria e rete dal NOME del prodotto nel registro, non dal testo della licenza: nessun nome qui sotto vuol dire "non classificata, senza categoria"
+OFCOM_PRODUCTS: dict[str, tuple[str | None, str]] = {
+    "BR Tech Assigned": ("companies", RETE_PRIVATE), "BR Area Defined": ("companies", RETE_PRIVATE),
+    "Fixed Links": (None, RETE_PRIVATE), "Self Co-Ord Links": (None, RETE_PRIVATE),
+    **{name: ("ports", RETE_UNKNOWN) for name in ("AIS", "Maritime Navaids and Radar", "CSR Marina", "CSR UK", "CSR International",
+                                                  "Coastal Station Radio (UK) Area Defined", "Coastal Station Radio (Int.) Area Defined", "Maritime Suppliers")},
+}
 
 CATEGORIES = ("public_safety", "railways", "airports", "companies", "amateur", "ports", "utilities", "transport", "security", "cb", "broadcast")
 _ALIASES = {
@@ -58,7 +76,7 @@ _ALIASES = {
 }
 NO_DATA_CATEGORIES = ("ports", "utilities", "transport", "security", "cb", "broadcast")
 NOT_COVERED = (
-    "not in these sources: national licence registers (FCC ULS, Ofcom, ISED: big files, not loaded) and scanner feeds "
+    "not in these sources: national licence registers (FCC ULS, Ofcom, ISED: big optional files, read only when loaded on this machine) and scanner feeds "
     "(OpenMHz, RadioReference: key or block); a network missing here may still exist. Public frequencies (CB, broadcast, "
     "amateur bands) are in radio_band_plan"
 )
@@ -120,8 +138,8 @@ class SourceDown(Exception):
 
 def enabled_sources() -> list[str]:
     raw = os.environ.get(SOURCES_ENV)
-    names = ["osm", "radioid"] if raw is None else [x.strip().lower() for x in raw.split(",") if x.strip()]
-    return [n for n in names if n in ("osm", "radioid")]  # nominatim non e' una fonte di reti: serve solo a dare il nome della citta' a radioid
+    names = list(SOURCE_NAMES) if raw is None else [x.strip().lower() for x in raw.split(",") if x.strip()]
+    return [n for n in names if n in SOURCE_NAMES]  # nominatim non e' una fonte di reti: serve solo a dare il nome della citta' a radioid
 
 
 def _category(value: Any) -> str | None:
@@ -343,6 +361,58 @@ def _radioid_networks(lat: float, lng: float) -> tuple[list[dict[str, Any]], dic
     return out, meta
 
 
+def _in_ofcom_box(lat: float, lng: float) -> bool:
+    return OFCOM_BOX[0] <= lat <= OFCOM_BOX[1] and OFCOM_BOX[2] <= lng <= OFCOM_BOX[3]
+
+
+def _ofcom_row(rec: dict[str, Any]) -> dict[str, Any]:
+    """One Ofcom licence (one operator, its sites inside the radius, its frequencies) as a network row."""
+    product = rec["product"] or "unspecified"
+    category, rete = OFCOM_PRODUCTS.get(product, (None, RETE_UNKNOWN))
+    nearest_site, nearest_km = min(rec["sites"].items(), key=lambda kv: kv[1])
+    lists, more = {}, 0
+    for key, name in (("tx", "transmit_mhz"), ("rx", "receive_mhz"), ("other", "other_mhz")):
+        mhz = sorted({round(hz / 1e6, 6) for hz in rec[key]})
+        if mhz:
+            lists[name] = mhz[:FREQ_CAP]
+        more += max(0, len(mhz) - FREQ_CAP)
+    codes = sorted(rec["emissions"])
+    verdicts = {_digital_from_designator(code[:7]) for code in codes}
+    digital = verdicts.pop() if len(verdicts) == 1 and None not in verdicts else None
+    return {
+        "id": f"ofcom:{rec['licence']}", "name": f"Ofcom licence {rec['licence']}: {product}", "kind": "ofcom_licence", "category": category,
+        **rete_fields(rete), "operator": _clean(rec["operator"], 80) or None, "product": product, "digital": digital, "encrypted": None,
+        "sites": len(rec["sites"]), "distance_km": nearest_km, "lat": nearest_site[0], "lng": nearest_site[1], **lists,
+        "frequencies_more": more or None, "channel_khz": sorted({round(w / 1000, 4) for w in rec["widths_hz"]})[:5] or None,
+        "emission": codes[:5] or None, "erp_w_max": rec["erp_w"], "source": "ofcom", "source_url": OFCOM_URL, "works_now": None,
+    }
+
+
+def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The licences of the Ofcom register with a site in the zone, read from the file on disk (T45). No file: the source is down, said."""
+    from services import radio_dati
+
+    try:
+        path = radio_dati.item_file(OFCOM_ID)
+    except Exception:  # un registro dati illeggibile non deve far cadere il comando
+        raise SourceDown("registry_unreadable", "the registry of optional data files could not be read: ask the operator to check radio_dati") from None
+    if path is None:
+        raise SourceDown("not_on_disk", "the Ofcom register file is not on this machine, so the licences of this UK zone are missing (see not_covered for how to load it)")
+    try:
+        zone = radio_ofcom.read_zone(path, lat, lng, radius_km)
+    except OSError:
+        raise SourceDown("unreadable", "the Ofcom register file could not be read") from None
+    except ValueError as exc:
+        raise SourceDown("bad_format", str(exc)) from None
+    rows = [_ofcom_row(rec) for rec in zone["licences"]]
+    meta = {"name": "ofcom", "ok": True, "provider": "Ofcom Wireless Telegraphy Register (file on this machine)", "licence": OFCOM_LICENCE,
+            "file_saved": zone["file_date"], "elements": len(rows), "private_hidden": zone["private_hidden"],
+            "register_rows_without_coordinates": zone["without_coordinates"],
+            "coverage": "one row per licence, with the sites inside the radius; category and rete come from the register's product name; "
+                        "a licence of a person written as a company name without a title cannot be told from a firm"}
+    return rows, meta
+
+
 def _not_covered(country: str | None) -> str:
     """NOT_COVERED plus, per national register of the point's country, what is missing and where to get it (T43)."""
     try:
@@ -384,11 +454,13 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         raise RuntimeError(f"radio_networks_near is off ({SOURCES_ENV} is empty): ask the operator to turn a source on")
 
     jobs = []
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         if "osm" in names:
             jobs.append(pool.submit(_run, "osm", _osm_networks, lat, lng, radius))
         if "radioid" in names:
             jobs.append(pool.submit(_run, "radioid", _radioid_networks, lat, lng))
+        if "ofcom" in names and _in_ofcom_box(lat, lng):
+            jobs.append(pool.submit(_run, "ofcom", _ofcom_networks, lat, lng, radius))
         results = [j.result() for j in jobs]
     rows = [row for part, _ in results for row in part]
     sources = [meta for _, meta in results]
@@ -438,7 +510,15 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
     for field, n in unknown_excl.items():
         if n:
             notes.append(f"{n} networks have no `{field}` information in their source and are left out of this filtered answer: ask without the `{field}` filter to see them")
-    if want_cat in NO_DATA_CATEGORIES:
+    hidden = sum(s.get("private_hidden") or 0 for s in sources)
+    if hidden:
+        notes.append(f"{hidden} licences of private individuals (or marked not publishable in the register) in this zone are not shown (personal data: counted, never listed)")
+    unplaced = max((s.get("register_rows_without_coordinates") or 0 for s in sources), default=0)
+    if unplaced:
+        notes.append(f"{unplaced} rows of the Ofcom register have no coordinates (area and mobile licences): they cannot be placed in a zone and are not listed here")
+    if any(r.get("frequencies_more") for r in page):
+        notes.append(f"some licences list only their first {FREQ_CAP} frequencies per list: the count of the others is in `frequencies_more`, the full list is in the register file under that licence number")
+    if want_cat in NO_DATA_CATEGORIES and not (want_cat == "ports" and any(s["name"] == "ofcom" and s["ok"] for s in sources)):
         notes.append(f"no source in this command lists category {want_cat}: see radio_band_plan for the public ones (cb, broadcast)")
     if any(s.get("cut") for s in sources):
         notes.append(f"the OpenStreetMap query was cut at {OSM_ELEMENT_CAP} elements: use a smaller radius_km to see the rest")

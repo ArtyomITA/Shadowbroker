@@ -142,6 +142,15 @@ def item_state(item: dict[str, Any], folder: Path | None = None) -> dict[str, An
     return out
 
 
+def item_file(item_id: str, folder: Path | None = None) -> Path | None:
+    """The file of a wizard item when it is complete on disk, else None (T45: the readers of the national registers ask here)."""
+    for it in load_registry():
+        if it["id"] == item_id:
+            st = item_state(it, folder)
+            return Path(st["path"]) if st["present"] and st["path"] else None
+    return None
+
+
 def status(items: list[dict[str, Any]] | None = None, folder: Path | None = None) -> dict[str, Any]:
     folder = folder or data_dir()
     items = load_registry() if items is None else items
