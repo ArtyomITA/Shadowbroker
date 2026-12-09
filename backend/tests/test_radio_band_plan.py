@@ -121,6 +121,16 @@ def test_distress_frequencies_are_in_the_plan_with_their_source():
     assert one["source"] == "https://www.law.cornell.edu/cfr/text/47/80.1077" and one["category"] == "distress"
 
 
+def test_2182_does_not_claim_a_silence_period_that_is_no_longer_required():
+    # REVISORE #1114 N1: la fonte (en.wikipedia.org/wiki/2182_kHz) dice che dopo il GMDSS il silenzio non e' piu' richiesto
+    what = ids_to_entries(bp.band_plan(category="distress"))["distress_hf_voice"]["what"]
+    assert "strictly kept" not in what and "no longer" in what and "before GMDSS" in what
+
+
+def ids_to_entries(result):
+    return {e["id"]: e for e in result["entries"]}
+
+
 @pytest.mark.parametrize("khz", [121500, 156800, 156525, 243000, 406050, 406000, 406100])
 def test_above_30_mhz_the_plan_says_a_kiwisdr_cannot_receive_it(khz):
     entry = bp.band_plan(freq_khz=khz)["entries"][0]

@@ -304,7 +304,7 @@
         16420
       ],
       "mode": "usb",
-      "what": "Voice channels for ships in distress, urgency and safety calls; 2182 kHz is the MF distress, safety and calling frequency, with a strictly kept three-minute silence twice each hour. Voice is single sideband, upper sideband.",
+      "what": "Voice channels for ships in distress, urgency and safety calls; 2182 kHz is the MF distress, safety and calling frequency (the twice-hourly three-minute silence periods were required before GMDSS and no longer are). Voice is single sideband, upper sideband.",
       "source": "https://www.law.cornell.edu/cfr/text/47/80.1077",
       "sources_more": [
         "https://en.wikipedia.org/wiki/2182_kHz"
