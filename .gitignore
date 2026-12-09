@@ -95,6 +95,9 @@ backend/data/*
 # fallback when rx.linkfanel.net (HTTP-only upstream) is unreachable
 # or returns content that fails our integrity validation.
 !backend/data/kiwisdr_directory.json
+# Radio: static reference data (band plan) and the registry of optional data files (T43)
+!backend/data/radio_band_plan.json
+!backend/data/radio_dati.json
 # Issue #201: pinned SHA-256 digests for known Tor Expert Bundle URLs.
 # Used as a second verification source when upstream .sha256sum fails.
 !backend/data/tor_bundle_digests.json

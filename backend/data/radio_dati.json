@@ -1,0 +1,112 @@
+{
+ "version": 1,
+ "checked": "2026-12-09",
+ "note": "The data the radio functions use, and how each one gets there. via: repo = ships in the repository; auto = fetched by the function itself at first use and cached; online = asked live, nothing is stored; wizard = big or to choose: downloaded from the Radio step of the start page (http://127.0.0.1:7001) or by hand from the link, into the data folder (RADIO_DATI_DIR). Nothing is downloaded without a click. size_bytes is what the source served on the checked date: the registers change every day.",
+ "items": [
+  {
+   "id": "piano_bande",
+   "name": "Radio band plan",
+   "via": "repo",
+   "repo_path": "data/radio_band_plan.json",
+   "what": "Known frequencies with a cited source: broadcast, CB, amateur bands, beacons, time signals, weather, utility stations, distress. Each entry says whether the network is public or private.",
+   "size_bytes": 106920,
+   "licence": "EiBi lists: the author's readme says they are free to download, use, copy or distribute; every other entry cites its own page",
+   "link": "http://www.eibispace.de/dx/README.TXT",
+   "used_by": ["radio_band_plan", "radio_smeter"]
+  },
+  {
+   "id": "kiwisdr_elenco",
+   "name": "KiwiSDR receiver list",
+   "via": "auto",
+   "cache_path": "data/kiwisdr_cache.json",
+   "what": "The public KiwiSDR receivers (position, bands, users). Fetched by itself at first use and kept 24 hours; a copy ships in the repository for when the source is down.",
+   "licence": "not stated on the list page",
+   "link": "https://rx.linkfanel.net/kiwisdr_com.js",
+   "used_by": ["radio_receivers_near", "radio_smeter", "tune_sdr"]
+  },
+  {
+   "id": "osm_overpass",
+   "name": "OpenStreetMap radio sites (Overpass)",
+   "via": "online",
+   "what": "Sites tagged as BOS, GSM-R, emergency, PMR, aeronautical or amateur repeater around a point. Asked live, one query at a time; nothing is stored.",
+   "licence": "ODbL 1.0, (c) OpenStreetMap contributors",
+   "link": "https://www.openstreetmap.org/copyright",
+   "used_by": ["radio_networks_near"]
+  },
+  {
+   "id": "radioid",
+   "name": "RadioID DMR repeater list",
+   "via": "online",
+   "what": "DMR repeaters listed by city name. Asked live; nothing is stored.",
+   "licence": "not stated: the terms page was behind a browser check and was not read",
+   "link": "https://radioid.net/",
+   "used_by": ["radio_networks_near"]
+  },
+  {
+   "id": "ofcom_wtr",
+   "name": "Ofcom Wireless Telegraphy Register (United Kingdom)",
+   "via": "wizard",
+   "countries": ["United Kingdom", "GB"],
+   "file": "ofcom-WTR.csv",
+   "download_url": "https://static.ofcom.org.uk/static/radiolicensing/html/register/WTR.csv",
+   "info_url": "https://www.ofcom.org.uk/spectrum/information/data/wireless-telegraphy-licences-data",
+   "hosts": ["static.ofcom.org.uk"],
+   "what": "UK radio licences with site and frequency (business radio, public services where licensed). CSV.",
+   "size_bytes": 53681282,
+   "licence": "Ofcom says it uses the Open Government Licence where data can be opened; the licence of this file was not read at the source",
+   "used_by": ["radio_networks_near"],
+   "read_by": [],
+   "snapshot": {"date": "2026-12-09", "last_modified": "Wed, 09 Dec 2026 08:45:02 GMT", "bytes": 53681282, "sha256": "7dd68329f227afc32126113acc3325d9af7d37d9216255118430a75f45116096"}
+  },
+  {
+   "id": "ised_tafl",
+   "name": "ISED Canada land mobile licences (TAFL)",
+   "via": "wizard",
+   "countries": ["Canada", "CA"],
+   "file": "ised-TAFL_LandMobile.zip",
+   "download_url": "https://www.ic.gc.ca/engineering/SMS_TAFL_Files/TAFL_LandMobile-LTAF_MobileTerrestre.zip",
+   "info_url": "https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data",
+   "hosts": ["www.ic.gc.ca", "ic.gc.ca"],
+   "what": "Canadian land mobile licences with site and frequency. ZIP.",
+   "size_bytes": 45785316,
+   "licence": "not verified: the download page states no licence",
+   "used_by": ["radio_networks_near"],
+   "read_by": [],
+   "snapshot": {"date": "2026-12-09", "last_modified": "Tue, 01 Dec 2026 03:07:00 GMT", "bytes": 45785316, "sha256": "4384355844af5e5ef5fbf421070d1dfefcb4e0e9ef77de4586cbaf2f6459252f"}
+  },
+  {
+   "id": "fcc_uls_lmpriv",
+   "name": "FCC ULS private land mobile licences (United States)",
+   "via": "wizard",
+   "needs_ok": true,
+   "countries": ["United States", "US"],
+   "file": "fcc-uls-l_LMpriv.zip",
+   "download_url": "https://data.fcc.gov/download/pub/uls/complete/l_LMpriv.zip",
+   "info_url": "https://www.fcc.gov/wireless/data/public-access-files-database-downloads",
+   "hosts": ["data.fcc.gov"],
+   "what": "US private land mobile licences (public safety, business, industrial) with site and frequency. ZIP, big.",
+   "size_bytes": 425667910,
+   "licence": "FCC public data; the licence text was not read",
+   "used_by": ["radio_networks_near"],
+   "read_by": [],
+   "note": "Not downloaded yet: it is big and needs the operator's explicit yes."
+  },
+  {
+   "id": "fcc_uls_lmcomm",
+   "name": "FCC ULS commercial land mobile licences (United States)",
+   "via": "wizard",
+   "needs_ok": true,
+   "countries": ["United States", "US"],
+   "file": "fcc-uls-l_LMcomm.zip",
+   "download_url": "https://data.fcc.gov/download/pub/uls/complete/l_LMcomm.zip",
+   "info_url": "https://www.fcc.gov/wireless/data/public-access-files-database-downloads",
+   "hosts": ["data.fcc.gov"],
+   "what": "US commercial land mobile licences with site and frequency. ZIP.",
+   "size_bytes": 81628629,
+   "licence": "FCC public data; the licence text was not read",
+   "used_by": ["radio_networks_near"],
+   "read_by": [],
+   "note": "Not downloaded yet: it needs the operator's explicit yes."
+  }
+ ]
+}
