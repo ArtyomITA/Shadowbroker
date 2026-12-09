@@ -630,6 +630,64 @@ def test_connection_failures_are_data(env):
     assert out["reason"] == "handshake_failed" and "RuntimeError" in out["note"]
 
 
+def _with_status(code, name="InvalidURI"):
+    class Resp:
+        status_code = code
+
+    class Inner(Exception):
+        response = Resp()
+
+    exc = type(name, (Exception,), {})("bad")
+    exc.__context__ = Inner("status")  # come websockets: l'errore vero e' il contesto di quello che arriva
+    return exc
+
+
+@pytest.mark.parametrize("code", [300, 301, 307, 308])
+def test_an_http_redirect_is_a_redirect_not_a_generic_failure(env, code):
+    env.error = _with_status(code)  # caso reale 9/12: iz6198swl.proxy.kiwisdr.com risponde 307 verso la porta 8073
+    out = sm.smeter("Roma 1", 10000)
+    assert out["measured"] is False and out["reason"] == "redirect" and str(code) in out["note"] and "radio_receivers_near" in out["note"]
+    assert "another address: not followed" in out["note"] and out["rete"] == "pubblica"
+
+
+@pytest.mark.parametrize("code", [200, 299, 400, 403])
+def test_a_non_redirect_status_is_not_called_a_redirect(env, code):
+    env.error = _with_status(code, "InvalidStatus")
+    out = sm.smeter("Roma 1", 10000)
+    assert out["reason"] == "handshake_failed" and f"HTTP {code}" in out["note"]
+
+
+def test_the_status_may_sit_on_the_error_itself(env):
+    class Resp:
+        status_code = 308
+
+    exc = type("InvalidStatus", (Exception,), {"response": Resp()})("direct")
+    env.error = exc
+    assert sm.smeter("Roma 1", 10000)["reason"] == "redirect"
+
+
+@pytest.mark.parametrize("bad", ["307", None, 3.5])
+def test_a_status_that_is_not_an_integer_is_ignored_not_a_crash(env, bad):
+    exc = _with_status(307)
+    exc.__context__.response.status_code = bad
+    env.error = exc
+    out = sm.smeter("Roma 1", 10000)
+    assert out["reason"] == "handshake_failed" and "HTTP" not in out["note"]
+
+
+def test_the_status_may_sit_on_the_cause_too(env):
+    exc = type("InvalidURI", (Exception,), {})("bad")
+    exc.__cause__ = _with_status(307).__context__
+    env.error = exc
+    assert sm.smeter("Roma 1", 10000)["reason"] == "redirect"
+
+
+def test_other_http_statuses_are_named_in_the_note(env):
+    env.error = _with_status(503, "InvalidStatus")
+    out = sm.smeter("Roma 1", 10000)
+    assert out["reason"] == "handshake_failed" and "InvalidStatus" in out["note"] and "HTTP 503" in out["note"]
+
+
 def test_the_socket_is_closed_even_when_the_read_blows_up(env, monkeypatch):
     env.script = [msg("sample_rate=12000.000"), RuntimeError("boom")]
     out = sm.smeter("Roma 1", 10000)

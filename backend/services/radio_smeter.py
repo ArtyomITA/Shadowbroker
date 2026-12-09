@@ -222,6 +222,15 @@ def _open_ws(host: str, port: int, secure: bool, ip: str) -> Any:
         raise
 
 
+def _http_status(exc: BaseException) -> int | None:
+    """Il codice HTTP che il ricevitore ha risposto all'apertura (la libreria lo nasconde dietro altri errori)."""
+    for err in (exc, exc.__context__, exc.__cause__):
+        code = getattr(getattr(err, "response", None), "status_code", None)
+        if isinstance(code, int):
+            return code
+    return None
+
+
 def _wait_needed(key: Any, now: float) -> float:
     starts = _state["starts"]
     while starts and now - starts[0] >= 3600.0:
@@ -310,7 +319,11 @@ def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
             except (OSError, TimeoutError):
                 out = _failed("unreachable", "the receiver did not answer: try another one from radio_receivers_near")
             except Exception as exc:
-                out = _failed("handshake_failed", f"the receiver did not accept the connection ({exc.__class__.__name__})")
+                code = _http_status(exc)
+                if code is not None and 300 <= code < 400:  # i ricevitori dietro proxy.kiwisdr.com rimandano a un'altra porta
+                    out = _failed("redirect", f"the receiver redirects (HTTP {code}) to another address: not followed (public directory only), try another from radio_receivers_near")
+                else:
+                    out = _failed("handshake_failed", f"the receiver did not accept the connection ({exc.__class__.__name__}{f', HTTP {code}' if code else ''})")
             else:
                 try:
                     out = read_level(ws, khz, mode)
