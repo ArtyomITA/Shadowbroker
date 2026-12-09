@@ -49,6 +49,7 @@ import {
 } from 'lucide-react';
 import RoadCorridorLayerControls from '@/components/RoadCorridorLayerControls';
 import { API_BASE } from '@/lib/api';
+import { tuneLabel, tunedReceiverUrl } from '@/lib/kiwiTune';
 import { useLiveUamapScraperOptIn } from '@/hooks/useLiveUamapScraperOptIn';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { onTileLoadingChange, resetTileLoading } from '@/lib/sentinelHub';
@@ -526,9 +527,9 @@ function SdrTracker({
 
   const launchPopup = (callsign: string) => {
     if (!sdr.url) return;
-    const tuneUrl = callsign
-      ? `${sdr.url}${sdr.url.includes('?') ? '&' : '?'}n=${encodeURIComponent(callsign)}`
-      : sdr.url;
+    // Vergilius D7a: if the agent requested a tuning, the address carries it (?f=<kHz><mode>); the
+    // window still opens only from this click, after the consent.
+    const tuneUrl = tunedReceiverUrl(sdr.url, sdr.tune, callsign);
     popupRef.current = window.open(
       tuneUrl,
       'kiwisdr_receiver',
@@ -635,6 +636,23 @@ function SdrTracker({
               }}
             />
           ))}
+        </div>
+      )}
+
+      {/* Vergilius D7a: a tuning the agent requested. Requested, not heard: TUNE IN is the operator's. */}
+      {sdr.tune && (
+        <div
+          data-testid="sdr-tune-requested"
+          className="flex flex-col p-2 border border-pink-500/30 bg-pink-500/5 mb-2 text-[11px] font-mono"
+        >
+          <span className="text-pink-300 tracking-widest">
+            TUNING REQUESTED: {tuneLabel(sdr.tune)}
+          </span>
+          <span className="text-[var(--text-muted)]">
+            {isListening
+              ? 'a receiver window is open: close it and press TUNE IN again to use this tuning'
+              : 'not listening yet: press TUNE IN to listen'}
+          </span>
         </div>
       )}
 

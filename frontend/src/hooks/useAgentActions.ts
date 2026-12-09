@@ -15,13 +15,18 @@
  *     radius_km/bounds) instead of a guessed zoom.
  *   - `select_entity` / `clear_selection`  open or close the card of an
  *     aircraft or ship the backend has already resolved in the live data.
+ *   - `tune_sdr`  (D7a) select a public KiwiSDR receiver in the SDR TRACKER with a
+ *     frequency and mode ready. It only REQUESTS the tuning: nothing is opened and
+ *     nothing is heard until the operator presses TUNE IN (consent included).
  *   - The request stays open for up to 20 seconds and returns immediately when
  *     an action arrives, so delivery no longer waits for a timer tick.
  */
 
 import { useEffect, useRef, useCallback } from 'react';
 import { API_BASE } from '@/lib/api';
+import { parseTune } from '@/lib/kiwiTune';
 import type { ArticleReference } from '@/lib/newsArticles';
+import type { KiwiSDR } from '@/types/dashboard';
 
 export interface HighlightPoint {
   id?: string;
@@ -58,6 +63,10 @@ interface AgentAction {
   id?: string;
   type?: string;
   name?: string;
+  // tune_sdr (D7a): the receiver from the public directory and the requested tuning
+  sdr?: Partial<KiwiSDR>;
+  freq_khz?: number;
+  mode?: string;
 }
 
 export interface AgentEntitySelection {
@@ -68,6 +77,16 @@ export interface AgentEntitySelection {
 
 function validBounds(value: unknown): value is [number, number, number, number] {
   return Array.isArray(value) && value.length === 4 && value.every((v) => typeof v === 'number' && Number.isFinite(v));
+}
+
+/** The receiver the agent named, with the requested tuning; null when anything does not look right. */
+function tunedSdr(action: AgentAction): KiwiSDR | null {
+  const sdr = action.sdr;
+  const tune = parseTune(action.freq_khz, action.mode);
+  if (!sdr || typeof sdr !== 'object' || !tune) return null;
+  if (typeof sdr.lat !== 'number' || typeof sdr.lon !== 'number' || !Number.isFinite(sdr.lat) || !Number.isFinite(sdr.lon)) return null;
+  if (typeof sdr.name !== 'string' || typeof sdr.url !== 'string' || !/^https?:\/\//i.test(sdr.url)) return null;
+  return { ...sdr, lat: sdr.lat, lon: sdr.lon, name: sdr.name, url: sdr.url, tune };
 }
 
 const LONG_POLL_MS = 20_000;
@@ -90,6 +109,8 @@ const REPLAY_RECENT_S = 90;
  *   already in the feed (never an arbitrary URL).
  * @param onSelectEntity — agent wants to open the card of an aircraft or ship.
  * @param onClearSelection — agent wants to close the open card.
+ * @param onTuneSdr — agent asks for a receiver tuned on a frequency (the SDR TRACKER shows it;
+ *   the operator presses TUNE IN to listen). `sdr.tune` carries the validated tuning.
  */
 export function useAgentActions(
   onShowImage: (coords: { lat: number; lng: number }) => void,
@@ -100,6 +121,7 @@ export function useAgentActions(
   onOpenArticle?: (article: ArticleReference) => void,
   onSelectEntity?: (entity: AgentEntitySelection) => void,
   onClearSelection?: () => void,
+  onTuneSdr?: (sdr: KiwiSDR) => void,
 ) {
   const onShowImageRef = useRef(onShowImage);
   onShowImageRef.current = onShowImage;
@@ -115,6 +137,8 @@ export function useAgentActions(
   onSelectEntityRef.current = onSelectEntity;
   const onClearSelectionRef = useRef(onClearSelection);
   onClearSelectionRef.current = onClearSelection;
+  const onTuneSdrRef = useRef(onTuneSdr);
+  onTuneSdrRef.current = onTuneSdr;
 
   const cursorRef = useRef(-1);
 
@@ -148,6 +172,9 @@ export function useAgentActions(
         onSelectEntityRef.current?.({ id: String(action.id), type: String(action.type), name: action.name });
       } else if (action.action === 'clear_selection') {
         onClearSelectionRef.current?.();
+      } else if (action.action === 'tune_sdr') {
+        const sdr = tunedSdr(action);
+        if (sdr) onTuneSdrRef.current?.(sdr);
       }
     }
   }, []);

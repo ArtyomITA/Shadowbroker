@@ -287,6 +287,8 @@ export interface KiwiSDR {
   bands?: string;
   antenna?: string;
   location?: string;
+  // Vergilius D7a: the tuning the agent asked for (frequency in kHz and mode); only set by `tune_sdr`.
+  tune?: { freq_khz: number; mode: string };
 }
 
 // ─── PSK REPORTER SPOTS ─────────────────────────────────────────────────────
