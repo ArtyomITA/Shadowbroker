@@ -246,6 +246,12 @@ def _mode(value: Any, entries: list[dict[str, Any]]) -> str:
     return mode
 
 
+def _band_width(entry: dict[str, Any]) -> float:
+    """0 per un canale preciso, la larghezza per una banda (ordine: canali, poi bande dalla piu' stretta)."""
+    span = entry.get("range_khz")
+    return (span[1] - span[0] + 1) if isinstance(span, list) and len(span) == 2 else 0
+
+
 def _context(khz: float, mode: str, entries: list[dict[str, Any]]) -> dict[str, Any]:
     """Cosa dice il piano di questa frequenza: le voci che la coprono e la `rete` (nota compresa)."""
     return {
@@ -270,7 +276,8 @@ def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
     if not math.isfinite(khz) or khz <= 0:
         raise ValueError("freq_khz must be a positive finite number")
     entries = [e for e in load_plan() if covers(e, khz)]
-    entries.sort(key=lambda e: isinstance(e.get("range_khz"), list))  # un canale preciso (FT8, radiofaro) prima di una banda larga
+    # un canale preciso (FT8, radiofaro) prima di una banda, la banda stretta (segmento CW) prima di quella larga
+    entries.sort(key=_band_width)
     mode = _mode(mode, entries)
     if khz > KIWISDR_MAX_KHZ:  # nessun ricevitore e nessuna pausa consumata: non e' una lettura che si puo' fare
         out = _failed("above_kiwisdr_range", f"{khz:g} kHz: {RECEIVER_NOTE}; nothing was read")

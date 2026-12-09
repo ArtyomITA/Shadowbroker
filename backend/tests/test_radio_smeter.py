@@ -436,7 +436,8 @@ def test_smeter_happy_path(env):
     assert out["measured"] is True and out["dbm"] == -85.0 and out["s"] == "S7"
     assert out["receiver"] == "Roma 1" and out["url"] == "http://kiwi.example.org:8073"
     assert out["freq_khz"] == 10000.0 and out["mode"] == "am"
-    assert out["plan"] == [{"id": "wwv_time", "name": out["plan"][0]["name"], "category": "time_signal"}]
+    assert out["plan"][0] == {"id": "wwv_time", "name": out["plan"][0]["name"], "category": "time_signal"}
+    assert len(out["plan"]) == len(bp.band_plan(freq_khz=10000)["entries"]) > 1  # 10000 kHz: anche gli altri segnali orari del piano
     assert out["frames"] == sm.SAMPLE_FRAMES and "seconds" in out
     assert "nothing is recorded" in out["note"] and "discarded" in out["note"]  # D3: cosa e' (e non e') la lettura
     assert env.opened == [("kiwi.example.org", 8073, False, "93.184.216.34")]  # l'IP controllato, non il nome
@@ -449,7 +450,8 @@ def test_https_receiver_is_opened_secure(env):
 
 
 @pytest.mark.parametrize(
-    "khz,mode", [(10000, "am"), (14200, "usb"), (3600, "lsb"), (518, "cw"), (77.5, "am"), (8957, "usb"), (7074, "usb"), (14100, "cw"), (7100, "lsb")],
+    "khz,mode", [(10000, "am"), (14200, "usb"), (3600, "lsb"), (518, "cw"), (77.5, "am"), (8957, "usb"), (7074, "usb"), (14100, "cw"), (7100, "lsb"),
+     (7030, "cw"), (3560, "cw"), (27185, "am"), (27065, "am"), (5000, "am")],
 )
 def test_mode_defaults_to_the_one_of_the_plan(env, khz, mode):
     assert sm.smeter("Roma 1", khz)["mode"] == mode
@@ -492,7 +494,7 @@ def test_frequency_must_be_positive_and_finite_says_so(env, bad):
     assert env.opened == []
 
 
-@pytest.mark.parametrize("khz", [13000, 100, 1700, 10100.7, 30000])
+@pytest.mark.parametrize("khz", [13000, 1700, 30000, 14500, 5500, 3000])
 def test_a_frequency_off_the_plan_is_read_and_is_not_classified(env, khz):
     out = sm.smeter("Roma 1", khz)
     assert out["measured"] is True and len(env.opened) == 1
@@ -517,7 +519,7 @@ def test_distress_and_rescue_frequencies_can_be_listened_to(env, khz, entry, mod
 def test_public_network_has_no_note(env):
     out = sm.smeter("Roma 1", 10000)
     assert out["rete"] == "pubblica" and "rete_note" not in out
-    assert [p["id"] for p in out["plan"]] == ["wwv_time"] and out["in_plan"] is True
+    assert [p["id"] for p in out["plan"]][0] == "wwv_time" and out["in_plan"] is True
 
 
 def test_failures_carry_the_rete_as_well(env):
@@ -555,6 +557,21 @@ def test_overlapping_entries_take_the_most_delicate_rete(env, monkeypatch, retes
     out = sm.smeter("Roma 1", 10000)
     assert out["rete"] == expected and [p["id"] for p in out["plan"]] == ["e0", "e1"]
     assert ("rete_note" in out) == (expected != "pubblica")
+
+
+def test_default_mode_is_that_of_the_narrowest_entry_a_channel_before_a_band(env, monkeypatch):
+    wide = {**BASE_ENTRY, "id": "wide", "freqs_khz": None, "range_khz": [7000, 7200], "mode": "lsb"}
+    wide.pop("freqs_khz")
+    narrow = {**wide, "id": "narrow", "range_khz": [7000, 7040], "mode": "cw"}
+    narrower = {**wide, "id": "narrower", "range_khz": [7025, 7035], "mode": "cwn"}
+    channel = {**BASE_ENTRY, "id": "channel", "freqs_khz": [7030], "mode": "usb"}
+    monkeypatch.setattr(sm, "load_plan", lambda: [wide, narrow, narrower])  # la banda piu' larga scritta per prima
+    out = sm.smeter("Roma 1", 7030)
+    assert [p["id"] for p in out["plan"]] == ["narrower", "narrow", "wide"] and out["mode"] == "cwn"
+    env.clock.t += 500
+    monkeypatch.setattr(sm, "load_plan", lambda: [wide, narrow, channel])  # un canale preciso viene prima di ogni banda
+    out = sm.smeter("Roma 1", 7030)
+    assert [p["id"] for p in out["plan"]] == ["channel", "narrow", "wide"] and out["mode"] == "usb"
 
 
 @pytest.mark.parametrize(

@@ -1978,12 +1978,14 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "radio_band_plan",
                 "type": "read",
-                "description": "Radio frequencies worth listening to (listen only), each with its source and a `rete` field (pubblica or privata): broadcast (long, medium and short wave), amateur bands, beacons, time signals, aviation weather (VOLMET), maritime weather (NAVTEX), international distress and search-and-rescue frequencies. Filter by category or by a frequency in kHz. Reads a local list: it connects to nothing. Police, fire and ambulance networks are national, so they are not in the list; the plan is not a limit.",
+                "description": "Radio frequencies worth listening to (listen only), each with its source and a `rete` field (pubblica or privata): broadcast (long, medium and short wave, including foreign stations aimed at Europe), CB 27 MHz (40 channels), amateur bands and their CW (Morse) segments, beacons, time signals, aviation weather (VOLMET), maritime weather (NAVTEX), utility stations (weather fax, coast and aeronautical radio), international distress and search-and-rescue frequencies. Filter by category or by a frequency in kHz. The plan has hundreds of entries: an answer carries 30 (limit up to 100) and says how many are left out (`omitted`) and where to ask for them (`offset`). Reads a local list: it connects to nothing. Police, fire and ambulance networks are national, so they are not in the list; the plan is not a limit.",
                 "parameters": {
-                    "category": {"type": "string", "required": False, "description": "broadcast, amateur, beacon, time_signal, aero_weather, maritime_weather, distress or emergency_services (default: all); words like police, soccorso, sar, emergency are understood"},
+                    "category": {"type": "string", "required": False, "description": "broadcast, amateur, beacon, time_signal, aero_weather, maritime_weather, distress, emergency_services, cb or utility (default: all); words like police, soccorso, sar, emergency, truckers are understood"},
                     "freq_khz": {"type": "float", "required": False, "description": "Only the entries that cover this frequency in kHz (e.g. 10000 for the WWV time signal)"},
+                    "limit": {"type": "int", "required": False, "description": "Entries per answer, 1 to 100 (default 30)"},
+                    "offset": {"type": "int", "required": False, "description": "Skip this many matching entries (use `next_offset` from the previous answer)"},
                 },
-                "returns": "{entries: [{id, category, rete (pubblica|privata|non classificata), rete_note? (for privata: the user is responsible for listening), name, freqs_khz or range_khz, mode?, what, source, sources_more?, kiwisdr (false above 30 MHz), receiver_note? (VHF/UHF receiver needed)}], count, total, categories, not_in_plan?, note}; count is how many matched, total the size of the plan: an empty list says so in note",
+                "returns": "{entries: [{id, category, rete (pubblica|privata|non classificata), rete_note? (for privata: the user is responsible for listening), name, freqs_khz or range_khz, mode?, what, times_utc? (EiBi schedule), source, source_note?, sources_more?, kiwisdr (false above 30 MHz), receiver_note? (VHF/UHF receiver needed)}], count (how many matched), shown, omitted (matched but not in this answer), next_offset? (ask again from here), total (size of the plan), categories, not_in_plan?, note}; an empty list says so in note",
             },
             {
                 "name": "radio_smeter",
@@ -2949,8 +2951,8 @@ async def api_capabilities(request: Request):
                     "description": "Public KiwiSDR receivers near a point, with free slots and band (reads the list only, no connection).",
                 },
                 "radio_band_plan": {
-                    "args": {"category": "str (broadcast|amateur|beacon|time_signal|aero_weather|maritime_weather|distress|emergency_services, optional)", "freq_khz": "float (optional)"},
-                    "description": "Radio frequencies to listen to (broadcast, amateur, beacons, time signals, VOLMET, NAVTEX, distress and rescue), with sources and `rete` (pubblica|privata); reads a local list.",
+                    "args": {"category": "str (broadcast|amateur|beacon|time_signal|aero_weather|maritime_weather|distress|emergency_services|cb|utility, optional)", "freq_khz": "float (optional)", "limit": "int (1-100, default 30)", "offset": "int (default 0)"},
+                    "description": "Radio frequencies to listen to (broadcast incl. foreign stations aimed at Europe, CB 27 MHz, amateur and CW segments, beacons, time signals, VOLMET, NAVTEX, utility stations, distress and rescue), with sources and `rete` (pubblica|privata); 30 per answer, `omitted` and `next_offset` say what is left; reads a local list.",
                 },
                 "radio_smeter": {
                     "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (0-30 MHz; any frequency, the plan only classifies it)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},

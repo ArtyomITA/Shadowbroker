@@ -1,8 +1,9 @@
 """Radio, tappa 1: piano delle frequenze da ascoltare (solo ricezione).
 
-Il piano e' un file di dati (data/radio_band_plan.json) con una fonte per voce: radiodiffusione, radioamatori,
-radiofari, segnali orari, meteo aeronautico (VOLMET) e marittimo (NAVTEX), frequenze internazionali di soccorso e
-di ricerca e salvataggio. Ogni voce dice se la rete e' pubblica o privata (campo `rete`). Nessuna categoria e'
+Il piano e' un file di dati (data/radio_band_plan.json) con una fonte per voce: radiodiffusione (anche stazioni
+estere rivolte all'Europa), CB 27 MHz, radioamatori e loro segmenti CW, radiofari, segnali orari, meteo aeronautico
+(VOLMET) e marittimo (NAVTEX), stazioni di servizio (meteo fax, radio costiere, radio aeronautica), frequenze
+internazionali di soccorso e di ricerca e salvataggio. Ogni voce dice se la rete e' pubblica o privata (campo `rete`). Nessuna categoria e'
 rifiutata: ascoltare si puo', trasmettere mai (questo codice non sa trasmettere).
 """
 
@@ -17,7 +18,10 @@ from typing import Any
 PLAN_PATH = Path(__file__).resolve().parent.parent / "data" / "radio_band_plan.json"
 CATEGORIES = (
     "broadcast", "amateur", "beacon", "time_signal", "aero_weather", "maritime_weather", "distress", "emergency_services",
+    "cb", "utility",
 )
+DEFAULT_LIMIT = 30  # voci per risposta: il piano ne ha centinaia, il resto si chiede con `offset`
+MAX_LIMIT = 100
 FREQ_TOLERANCE_KHZ = 0.5  # una frequenza "coincide" con un canale della lista entro mezzo kHz
 KIWISDR_MAX_KHZ = 30000.0  # un KiwiSDR riceve 0-30 MHz: sopra serve un ricevitore VHF/UHF
 RECEIVER_NOTE = "not receivable by a KiwiSDR (0-30 MHz): a VHF/UHF receiver is needed"
@@ -37,10 +41,14 @@ _RETE_ORDER = (RETE_PUBLIC, RETE_UNKNOWN, RETE_PRIVATE)  # dal meno al piu' deli
 _ALIASES: dict[str, tuple[tuple[str, ...], bool]] = {
     **{k: (("emergency_services",), True) for k in (
         "police", "polizia", "carabinieri", "fire", "firefighters", "vigili", "vigili_del_fuoco", "ambulance",
-        "ambulanza", "ems", "paramedics", "911", "112", "113", "115", "118")},
+        "ambulanza", "ems", "paramedics", "911", "112", "113", "115", "118", "pompieri", "vigili_urbani", "polizia_locale",
+        "guardia_costiera", "coast_guard", "coastguard", "protezione_civile", "civil_protection", "guardia_di_finanza",
+        "forze_dell_ordine", "sheriff")},
     **{k: (("distress", "emergency_services"), False) for k in (
         "emergency", "emergenza", "rescue", "soccorso", "sar", "search_and_rescue")},
     **{k: (("distress",), False) for k in ("mayday", "distress_frequency", "soccorso_in_mare")},
+    **{k: (("cb",), False) for k in ("citizens_band", "citizen_band", "cb_radio", "27mhz", "camionisti", "truckers")},
+    **{k: (("utility",), False) for k in ("utilities", "weather_fax", "coast_radio")},
 }
 NATIONAL_NOTE = (
     "police, fire and ambulance networks are national and licensed per area: this plan lists only the international "
@@ -134,19 +142,46 @@ def _category(value: Any) -> tuple[tuple[str, ...] | None, bool]:
     raise ValueError(f"unknown category {value.strip()[:40]!r}; valid: {', '.join(CATEGORIES)}")
 
 
-def band_plan(category: Any = None, freq_khz: Any = None) -> dict[str, Any]:
-    """Le frequenze del piano, per categoria e/o per frequenza (kHz); ogni voce dice se la rete e' pubblica o privata."""
+def _int(value: Any, name: str, default: int, low: int, high: int | None = None) -> int:
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer")
+    try:
+        number = int(value)
+        if number != float(value):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be an integer") from None
+    if number < low or (high is not None and number > high):
+        raise ValueError(f"{name} must be between {low} and {high}" if high is not None else f"{name} must be at least {low}")
+    return number
+
+
+def band_plan(category: Any = None, freq_khz: Any = None, limit: Any = None, offset: Any = None) -> dict[str, Any]:
+    """Le frequenze del piano, per categoria e/o per frequenza (kHz); ogni voce dice se la rete e' pubblica o privata.
+
+    Il piano ha centinaia di voci: una risposta ne porta `limit` (30) a partire da `offset`; `count` e' quante
+    corrispondono, `omitted` quante restano fuori e `next_offset` da dove chiederle."""
     wanted, national = _category(category)
     khz = _freq(freq_khz)
+    size = _int(limit, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
+    start = _int(offset, "offset", 0, 0)
     plan = load_plan()
-    entries = [
-        _describe(e)
+    matched = [
+        e
         for e in plan
         if (wanted is None or e.get("category") in wanted) and (khz is None or covers(e, khz))
     ]
+    if national and khz is None:
+        matched = []  # REVISORE #1114 N2: la voce di soccorso aeronautico non e' una rete di polizia: nessuna voce che lo sembri
+    entries = [_describe(e) for e in matched[start:start + size]]
+    omitted = max(0, len(matched) - start - len(entries))
     out: dict[str, Any] = {
         "entries": entries,
-        "count": len(entries),
+        "count": len(matched),
+        "shown": len(entries),
+        "omitted": omitted,
         "total": len(plan),
         "categories": list(CATEGORIES),
         "note": (
@@ -154,9 +189,26 @@ def band_plan(category: Any = None, freq_khz: Any = None) -> dict[str, Any]:
             "network is public or private; listening only, this tool never transmits"
         ),
     }
+    if omitted:
+        out["next_offset"] = start + len(entries)
+        out["note"] += (
+            f"; {omitted} more entries match and are not in this answer: ask again with offset={out['next_offset']} "
+            "(limit up to 100), or narrow by category or freq_khz"
+        )
+    if matched and not entries:
+        out["note"] += f"; offset {start} is past the last of the {len(matched)} matching entries: ask from offset=0"
     if national:
+        out["national"] = True
         out["note"] += "; " + NATIONAL_NOTE
-    if not entries:
+    if not matched and national and khz is None:
+        out["not_in_plan"] = True
+        counts = {c: sum(1 for e in plan if e.get("category") == c) for c in ("distress", "emergency_services")}
+        out["note"] = (
+            "this plan has no police, fire or ambulance network, so nothing is listed for that word; " + NATIONAL_NOTE
+            + f"; the international rescue frequencies are category=distress ({counts['distress']} entries listed) "
+            f"and category=emergency_services ({counts['emergency_services']} listed)"
+        )
+    elif not matched:
         out["not_in_plan"] = True
         out["note"] = (
             "no entry in the plan covers that: the plan lists known frequencies, it is not a limit "

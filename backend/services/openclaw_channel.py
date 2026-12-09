@@ -1561,7 +1561,10 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
     if cmd == "radio_band_plan":
         from services.radio_band_plan import band_plan
         try:
-            result = band_plan(category=args.get("category"), freq_khz=args.get("freq_khz"))
+            result = band_plan(
+                category=args.get("category"), freq_khz=args.get("freq_khz"),
+                limit=args.get("limit"), offset=args.get("offset"),
+            )
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # file del piano mancante o rotto
