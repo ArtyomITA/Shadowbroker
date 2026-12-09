@@ -1986,6 +1986,17 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{entries: [{id, category, name, freqs_khz or range_khz, mode, what, source}], count, total, categories, note}; count is how many matched, total the size of the plan: an empty list says so in note",
             },
             {
+                "name": "radio_smeter",
+                "type": "read",
+                "description": "Signal level (S-meter) of a public frequency as heard by ONE public KiwiSDR receiver, a short read of about two seconds (listen only: nothing is transmitted, nothing is recorded, the audio is discarded). It connects to a volunteer's receiver, so reads run one at a time with pauses and an hourly cap; if it is paused the answer says how long to wait. Only frequencies of the public band plan (see radio_band_plan) and receivers of the public directory (see radio_receivers_near). Police, rescue and emergency radio is refused.",
+                "parameters": {
+                    "receiver": {"type": "string", "required": True, "description": "The url (or exact name) of a receiver returned by radio_receivers_near"},
+                    "freq_khz": {"type": "float", "required": True, "description": "Frequency in kHz, inside the public band plan (e.g. 10000 for the WWV time signal, 77.5 for DCF77)"},
+                    "mode": {"type": "string", "required": False, "description": "am, amn, sam, usb, lsb, cw, cwn or nbfm (default: the mode the plan gives for that frequency)"},
+                },
+                "returns": "{measured: true, dbm, s (e.g. \"S5\" or \"S9+10 dB\"), dbm_peak, dbm_floor, frames, seconds, receiver, url, freq_khz, mode, plan: [{id, name, category}], note} or {measured: false, reason (too_busy, unreachable, timeout, closed, down, refused, redirect, handshake_failed), note} when the receiver cannot be read: pick another from radio_receivers_near",
+            },
+            {
                 "name": "brief_area",
                 "type": "read",
                 "description": "Compact area briefing around a coordinate: nearby entities, optional topic news, and selected context layers. Use instead of pulling full fast+slow telemetry for a location question.",
@@ -2940,6 +2951,10 @@ async def api_capabilities(request: Request):
                 "radio_band_plan": {
                     "args": {"category": "str (broadcast|amateur|beacon|time_signal|aero_weather|maritime_weather, optional)", "freq_khz": "float (optional)"},
                     "description": "Public radio frequencies to listen to (broadcast, amateur, beacons, time signals, VOLMET, NAVTEX), with sources; reads a local list.",
+                },
+                "radio_smeter": {
+                    "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (inside the public band plan)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},
+                    "description": "S-meter of a public frequency heard by one public KiwiSDR receiver (about 2 s, listen only, one at a time with pauses).",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},

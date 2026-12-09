@@ -72,6 +72,7 @@ READ_COMMANDS = frozenset({
     "aggregate",
     "radio_receivers_near",
     "radio_band_plan",
+    "radio_smeter",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1566,6 +1567,19 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # file del piano mancante o rotto
+            return {"ok": False, "detail": str(exc)}
+        return {"ok": True, "data": result}
+
+    if cmd == "radio_smeter":
+        from services.radio_band_plan import Refused
+        from services.radio_smeter import smeter
+        try:
+            result = smeter(args.get("receiver"), args.get("freq_khz"), args.get("mode"))
+        except Refused as exc:  # polizia, soccorsi, emergenza: fuori perimetro (prima di ValueError, ne e' la madre)
+            return {"ok": False, "detail": f"refused: {exc}"}
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except RuntimeError as exc:  # spento (RADIO_SMETER_ENABLED=0), pausa fra letture, un'altra lettura in corso, piano rotto
             return {"ok": False, "detail": str(exc)}
         return {"ok": True, "data": result}
 
