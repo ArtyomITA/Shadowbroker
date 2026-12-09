@@ -298,6 +298,47 @@ def test_empty_zone_is_said_only_when_every_source_answered(net):
     assert "volunteers" in out["note"] and "amateur repeaters only" in out["note"]
 
 
+def test_a_row_is_a_group_not_a_network_and_the_answer_says_so(net):
+    out = rn.networks_near(52.52, 13.405, 20)
+    assert "count` is rows, not distinct networks" in out["rows_note"] and "operator" in out["rows_note"]
+    assert rn.networks_near(52.52, 13.405, 20, category="police")["rows_note"] == out["rows_note"]  # sempre, anche filtrata
+
+
+def test_empty_zone_is_said_also_with_a_filter(net):
+    net.answers[OVERPASS] = Resp({"elements": [], "osm3s": {}})
+    net.answers[RADIOID] = Resp({"results": []})
+    out = rn.networks_near(52.52, 13.405, 20, category="polizia")  # il caso piu' probabile: la polizia vicino a una citta' mappata male
+    assert out["networks"] == [] and out["complete"] is True and "no network in these sources for this zone" in out["note"]
+    assert "0 networks match the filters" not in out["note"]  # la zona e' vuota prima dei filtri: non e' colpa dei filtri
+
+
+def test_a_source_that_failed_never_gets_the_empty_zone_sentence(net):
+    net.answers[OVERPASS] = Resp(code=502, raw=b"")
+    net.answers[RADIOID] = Resp({"results": []})
+    out = rn.networks_near(52.52, 13.405, 20, category="polizia")
+    assert out["complete"] is False and out["note"].startswith("INCOMPLETE") and "no network in these sources" not in out["note"]
+
+
+def test_filters_that_match_nothing_say_how_many_there_are_without_them(net):
+    out = rn.networks_near(52.52, 13.405, 20, rete="non classificata")
+    assert out["networks"] == [] and out["count"] == 0 and out["total_before_filters"] > 0
+    assert f"0 networks match the filters you asked for, but the zone has {out['total_before_filters']} before the filters" in out["note"]
+    assert "no network in these sources for this zone" not in out["note"]
+
+
+def test_a_clamped_radius_is_said(net):
+    assert "radius_km was limited to 50 km" in rn.networks_near(52.52, 13.405, radius_km=9999)["note"]
+    assert "limited" not in rn.networks_near(52.52, 13.405, radius_km=30).get("note", "")
+    assert "limited" not in rn.networks_near(52.52, 13.405).get("note", "")
+
+
+def test_expired_cache_entries_are_dropped_when_a_new_one_is_stored(net):
+    rn._cache[("osm", "old", ())] = (0.0, ({}, 0.0))  # scaduta da sempre
+    rn._cache[("osm", "fresh", ())] = (rn.time.monotonic() + 1000, ({}, 0.0))
+    rn.networks_near(52.52, 13.405, 20)
+    assert ("osm", "old", ()) not in rn._cache and ("osm", "fresh", ()) in rn._cache and len(rn._cache) == 4  # la fresca + osm, nominatim, radioid (Berlino: un solo nome di citta')
+
+
 def test_point_without_a_city_skips_radioid_but_says_so(net):
     net.answers[NOMINATIM] = Resp({"address": {"country": "Italy"}})
     out = rn.networks_near(46.5, 7.0, 20)

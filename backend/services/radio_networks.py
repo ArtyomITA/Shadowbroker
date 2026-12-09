@@ -62,6 +62,10 @@ NOT_COVERED = (
     "(OpenMHz, RadioReference: key or block); a network missing here may still exist. Public frequencies (CB, broadcast, "
     "amateur bands) are in radio_band_plan"
 )
+ROWS_NOTE = (
+    "each row groups the sites of one kind and one operator, so `count` is rows, not distinct networks: the same real network "
+    "can span several rows (for example one railway network under three operator spellings)"
+)
 WORKS_NOW_NOTE = (
     "works_now is null for every network here: a live check exists only through radio_smeter on a KiwiSDR below 30 MHz, "
     "and these networks are VHF/UHF; listing_status is what the source says, not a measurement"
@@ -191,6 +195,8 @@ def _fetch_json(source: str, url: str, params: dict[str, Any], timeout: float) -
             raise SourceDown("bad_answer", f"{source} did not answer with data (a busy or check page: {snippet!r})") from None
         stamp = time.monotonic()
         with _state_lock:
+            for stale in [k for k, v in _cache.items() if v[0] <= stamp]:  # le voci scadute non restano a crescere
+                del _cache[stale]
             _cache[key] = (stamp + CACHE_TTL_S, (data, time.time()))
         return data, time.time()
     except SourceDown:
@@ -401,7 +407,7 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
     out: dict[str, Any] = {
         "center": [round(lat, 4), round(lng, 4)], "radius_km": radius, "networks": page, "count": len(matched), "shown": len(page),
         "omitted": max(0, len(matched) - start - len(page)), "total_before_filters": len(rows), "sources": sources,
-        "complete": len(answered) == len(sources), "works_now_note": WORKS_NOW_NOTE, "not_covered": NOT_COVERED,
+        "complete": len(answered) == len(sources), "rows_note": ROWS_NOTE, "works_now_note": WORKS_NOW_NOTE, "not_covered": NOT_COVERED,
     }
     if out["omitted"]:
         out["next_offset"] = start + len(page)
@@ -423,7 +429,11 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         notes.append(f"no source in this command lists category {want_cat}: see radio_band_plan for the public ones (cb, broadcast)")
     if any(s.get("cut") for s in sources):
         notes.append(f"the OpenStreetMap query was cut at {OSM_ELEMENT_CAP} elements: use a smaller radius_km to see the rest")
-    if answered and not matched and not failed and not want_rete and want_cat is None and want_digital is None and want_enc is None:
+    if radius_km not in (None, "") and float(radius_km) > radius:
+        notes.append(f"radius_km was limited to {radius:g} km")
+    if not matched and rows:
+        notes.append(f"0 networks match the filters you asked for, but the zone has {len(rows)} before the filters: ask again without them to see what is there")
+    elif answered and not matched and not rows and not failed:
         notes.append("no network in these sources for this zone (OpenStreetMap is mapped by volunteers and RadioID lists amateur repeaters only)")
     if notes:
         out["note"] = "; ".join(notes)
