@@ -416,9 +416,9 @@
       "category": "amateur",
       "rete": "pubblica",
       "name": "CW (Morse) segment of the 20m band, IARU Region 1",
-      "range_khz": [14000, 14060],
+      "range_khz": [14000, 14070],
       "mode": "cw",
-      "what": "Segment the IARU Region 1 band plan gives to CW (Morse), maximum bandwidth 200 Hz; 14055 kHz QRS centre of activity, contests prefer CW here; hams send Morse here, stronger at night on the low bands and by day on the high ones where the band is open.",
+      "what": "Segment the IARU Region 1 band plan gives to CW (Morse), maximum bandwidth 200 Hz; 14055 kHz QRS centre of activity and 14060 kHz CW QRP centre of activity, contests prefer CW from 14000 to 14060; hams send Morse here, stronger at night on the low bands and by day on the high ones where the band is open.",
       "source": "https://www.irts.ie/dnloads/IARU-R1-Bandplan-HF-2020.pdf",
       "source_note": "IARU Region 1 HF Band Plan (effective 16 Oct 2020; check the national licence rules)"
     },
@@ -475,7 +475,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes NL); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3265": ["1700-0600"], "7215": ["0000-2400"], "7220": ["0600-1700"], "7225": ["0000-2400"], "7420": ["0000-2400"], "9380": ["0000-2400"], "9385": ["0000-2400"], "11625": ["0000-2400"], "11730": ["0000-2400"], "12050": ["0000-2400"], "12100": ["0000-2400"], "13755": ["0000-2400"], "13780": ["0000-2400"], "15105": ["0000-2400"], "15110": ["0000-2400"], "15145": ["0000-2400"], "15745": ["0000-2400"], "17540": ["0000-2400"], "17885": ["0000-2400"], "18965": ["0000-2400"], "21615": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_music_wave_radio",
@@ -486,7 +486,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3940": ["1900-0400 irr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_channel_292",
@@ -497,7 +497,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D,E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3955": ["0700-2000", "2100-0459", "2200-0459"], "6070": ["0000-2400"], "9670": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_mystery_for_joy",
@@ -508,7 +508,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, Eu, WEu; language codes E, F); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3955": ["1600-1700 Sa"], "5875": ["1900-1930 29Oct", "1900-2000 Sa"], "7425": ["1900-1930 29Oct", "1900-2000 Sa"], "9670": ["1500-1600 Sa", "1600-1700 Sa"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_kbs_world_radio",
@@ -519,7 +519,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, Eu; language codes D, E, F, K, R, S); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3955": ["2000-2100", "2100-2200"], "6040": ["1800-1900"], "7275": ["1600-1700"], "9515": ["1500-1700", "1700-1800"], "9740": ["1700-1800"], "9870": ["0700-0800"], "11810": ["2200-2300"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_world_music_radio",
@@ -530,7 +530,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3965": ["0000-2400"], "5930": ["0000-2400"], "25800": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_shortwave_radio_gold",
@@ -541,7 +541,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes WEu; language codes D,E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3975": ["0800-1600 SaSu", "1300-1600 Fr", "1500-2200", "1600-0100", "1600-1800", "1800-2000", "+3 more in the EiBi file"], "6160": ["0700-1500 Fr-Su", "0800-1600", "1500-2200", "1600-1800"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_delta_int",
@@ -552,7 +552,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E, NL); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3985": ["0600-2400 Fr-Sa"], "9800": ["0800-1400"], "9900": ["0900-1600"], "12085": ["0800-1700 Th-Sa"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_hcjb_voice_of_andes",
@@ -563,7 +563,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes CEu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"3995": ["0500-0700", "0700-2200", "2200-2400"], "5920": ["0700-2200"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_europa",
@@ -574,7 +574,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu, WEu; language codes NL); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"4880": ["0000-2400"], "6130": ["0000-2400"], "7400": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_voice_of_america",
@@ -585,7 +585,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, NEu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5860": ["0700-1200 Tu,Th"], "7380": ["0700-1300 Tu,Th"], "9950": ["0700-1300 Tu,Th"], "12035": ["0700-1300 Tu,Th"], "13600": ["0700-1300 Tu,Th"], "15610": ["0700-1300 Tu,Th"], "15690": ["0830-1300 Tu,Th"], "17880": ["0700-1300 Tu,Th"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_northern_star",
@@ -596,7 +596,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes NEu; language codes NO); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5895": ["0559-2305"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_horizon",
@@ -607,7 +607,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes NL); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5900": ["0600-1700"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_taiwan_int",
@@ -618,7 +618,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, Eu; language codes D, F, R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5900": ["1900-1930"], "6005": ["1900-1930"], "9790": ["1700-1730"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_brother_stair",
@@ -629,7 +629,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5900": ["1800-1900", "2005-0500"], "11600": ["0400-0500", "1600-1700"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_piepzender",
@@ -640,7 +640,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes NL); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5940": ["0000-2400"], "6185": ["0000-2400"], "6200": ["0000-2400"], "7400": ["0000-2400"], "7405": ["0000-2400"], "11840": ["0000-2400"], "13585": ["0000-2400"], "13865": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_voice_of_turkey",
@@ -651,7 +651,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes CEu, EEu, Eu, SEE, SEu, WEu; language codes BU, D, E, F, I, S, TT, TU); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5945": ["1830-1930"], "5980": ["1700-2200"], "6050": ["1930-2030"], "7245": ["1200-1230"], "9495": ["1730-1830"], "9650": ["0400-0700"], "11815": ["1400-1700"], "11970": ["1230-1300"], "13635": ["1330-1430"], "15270": ["1230-1330"], "15350": ["0700-1400"], "15360": ["1100-1130"], "17715": ["1100-1200"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_romania_int",
@@ -662,7 +662,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, Eu, SEE, SEu, WEu; language codes ARO, D, E, F, I, R, RO, S, SR); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5955": ["1500-1530", "1530-1600", "1630-1700", "1700-1730", "1730-1800", "1830-1900", "+1 more in the EiBi file"], "5960": ["2030-2100"], "6030": ["2100-2130", "2130-2200 alt", "2300-2400 alt"], "6090": ["0500-0600"], "6145": ["0500-0600"], "6160": ["1800-2100"], "6180": ["1900-2000"], "7205": ["1800-1900", "1900-2100"], "7220": ["0600-0630", "1700-1800", "2000-2100", "2300-2400"], "7320": ["1500-1600"], "7330": ["0530-0600"], "7375": ["2100-2130", "2130-2200"], "7440": ["0530-0600", "1600-1630"], "9440": ["0700-0730"], "9460": ["1500-1600", "1600-1630"], "9500": ["2000-2100"], "9520": ["0600-0630"], "9570": ["1300-1400"], "9620": ["0630-0700"], "9770": ["1800-1900 alt"], "9870": ["0630-0700 alt"], "11620": ["0700-0730"], "11950": ["1400-1600"], "15260": ["1000-1100 Su"], "15300": ["1100-1200"], "15370": ["1400-1600"], "15460": ["1200-1300"], "17700": ["1200-1300 alt"], "17790": ["1200-1300 alt"], "17800": ["1000-1100 Su", "1100-1200"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_china_radio_int",
@@ -673,7 +673,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, Eu, SEE, SEu, WEu; language codes AL, AM, BU, CA, CZ, D, E, EO, F, HR, HU, I, M, P, PO, R, RO, S, SR); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"5970": ["1600-1800"], "6010": ["1800-1900"], "6020": ["1900-2000", "2000-2100", "2100-2300"], "6040": ["1600-1700", "1700-1800"], "6090": ["1900-1930", "1930-2000"], "6100": ["1700-1800", "1800-1900", "1900-2000"], "6105": ["1500-1600"], "6115": ["2030-2230"], "6135": ["2100-2200"], "6150": ["1730-1830"], "6155": ["2000-2100"], "6160": ["1800-2000"], "6175": ["2200-2300"], "6180": ["1500-1600"], "7205": ["1700-1800"], "7210": ["1800-1900"], "7215": ["1600-1700", "1900-2000"], "7225": ["2100-2200"], "7240": ["1800-1900"], "7245": ["1900-2000"], "7250": ["2200-2400"], "7255": ["1600-1700", "1700-1800", "1800-1900", "2000-2100"], "7260": ["2200-2300"], "7265": ["1600-1700", "1700-1800", "1830-1900", "1930-2030", "2030-2130"], "7285": ["1800-1900", "2000-2100", "2100-2200"], "7300": ["2300-2400"], "7305": ["1800-2000", "2000-2100"], "7320": ["2030-2100"], "7325": ["1900-1930", "2000-2030", "2100-2130"], "7335": ["1700-1800", "1900-2000", "2000-2100"], "7340": ["1800-1900"], "7345": ["2030-2130"], "7350": ["0000-0100", "0100-0200", "1600-1800", "2030-2230", "2300-2400"], "7360": ["1800-2000"], "7380": ["1600-1800"], "7385": ["1900-2000"], "7390": ["2000-2030", "2030-2100"], "7410": ["1700-1800"], "7415": ["1900-1930", "1930-2000", "2000-2100", "2100-2200"], "7420": ["1700-1800"], "7435": ["1800-1900", "1900-1930", "1930-2000"], "7440": ["2000-2100"], "7445": ["1730-1830", "2100-2130", "2130-2200"], "9410": ["1700-1800"], "9525": ["1500-1600"], "9560": ["1900-1930"], "9585": ["2030-2100"], "9590": ["1400-1500", "1500-1600"], "9600": ["2000-2100", "2100-2200"], "9615": ["1800-2000"], "9640": ["2100-2300"], "9675": ["0100-0200", "1500-1600", "1600-1700"], "9685": ["1200-1300"], "9695": ["1830-1900"], "9705": ["1500-1600"], "9720": ["2030-2100"], "9730": ["1900-2000"], "9745": ["1930-2030"], "9770": ["1900-2000"], "9795": ["1400-1500"], "9875": ["1600-1700"], "11640": ["1300-1400"], "11785": ["1400-1500"], "11880": ["1400-1500"], "13570": ["1200-1400"], "13720": ["1300-1400"], "13790": ["1200-1300", "1300-1400"], "13855": ["1300-1400"], "15135": ["0600-0700", "0700-0800"], "15180": ["1100-1200", "1200-1300"], "15220": ["0600-0700", "0700-0800", "1000-1100"], "15225": ["1100-1200"], "15260": ["0900-1000"], "15335": ["0800-0900", "0900-1000"], "15445": ["0400-0500", "0500-0600"], "15665": ["0400-0500", "0500-0600", "0800-0900", "0900-1000"], "17490": ["0700-0900", "0900-1000", "1000-1100", "1100-1300"], "17525": ["0600-0700"], "17570": ["0900-1000", "1000-1100", "1100-1200"], "17615": ["0200-0400", "0600-0800"], "17650": ["0600-0700", "0700-0800", "0800-0900", "0900-1000", "1000-1100", "1100-1200"], "17670": ["1200-1300"], "17730": ["0600-0800"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_realmix_radio",
@@ -684,7 +684,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes n/a); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6005": ["0400-2300 SaSu"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_casanova",
@@ -695,7 +695,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes NL); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6020": ["0700-1200 SaSu"], "6060": ["1500-2100"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_evang_missionsgemeinden",
@@ -706,7 +706,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6055": ["1130-1200 SaSu"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_sm_radio_dessau",
@@ -717,7 +717,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6070": ["0700-1400 29Dec", "0700-1400 30Dec", "1200-1300 2.Su"], "6095": ["1100-1300 31Dec", "1100-1400 22Nov", "1200-1300 2.Su"], "9670": ["1100-1400 22Nov"], "11570": ["0700-1000 22Nov"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_ndr_gru_an_bord",
@@ -728,7 +728,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6080": ["1800-2100 24Dec"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_mi_amigo",
@@ -739,7 +739,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes CEu; language codes n/a); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6085": ["0800-1800"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_welle_370",
@@ -750,7 +750,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6095": ["0900-1000 1.Su"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_se_ta2",
@@ -761,7 +761,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6115": ["1000-1200 SaSu"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_france_int",
@@ -772,7 +772,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes WEu; language codes HA); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6120": ["0600-0700"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_blacksmith_knoll",
@@ -783,7 +783,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes NEu; language codes FI); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6120": ["0000-2400 SaSu"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_onda",
@@ -794,7 +794,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes F); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6140": ["1500-2200"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_augusta_int",
@@ -805,7 +805,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes WEu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6140": ["1900-2100"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_gloria",
@@ -816,7 +816,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6140": ["0600-1900"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_slovakia_int",
@@ -827,7 +827,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu, Eu; language codes D, E, F, R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6140": ["1430-1500", "1730-1800", "1800-1830"], "11965": ["1630-1700"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_europa24",
@@ -838,7 +838,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6150": ["0600-1600", "0700-1500"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_nhk_radio_japan",
@@ -849,7 +849,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6165": ["0430-0450"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_scandinavian_weekend_r",
@@ -860,7 +860,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes FI); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6170": ["0000-1800 1.Sa", "0000-1900 1.Sa", "1900-2200 1.Sa", "2100-2400 1.Fr", "2200-2400 1.Fr"], "11690": ["0000-1800 1.Sa", "0000-1900 1.Sa", "2100-2400 1.Fr", "2200-2400 1.Fr", "2300-2400 24Dec"], "11720": ["1900-2200 1.Sa"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_voice_of_korea",
@@ -871,7 +871,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D, E, F, R, S); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6170": ["1400-1600", "1600-1700", "1700-1800", "1800-1900", "1900-2000"], "7570": ["1300-1400", "1400-1500", "1500-1600", "1600-1700", "1800-1900", "1900-2000", "+3 more in the EiBi file"], "9425": ["1400-1600", "1600-1700", "1700-1800", "1800-1900", "1900-2000"], "12015": ["1300-1400", "1400-1500", "1400-1600", "1500-1600", "1600-1700", "1700-1800", "+5 more in the EiBi file"], "13760": ["0700-0900", "1300-1400", "1400-1500", "1500-1600", "1600-1700", "1800-1900", "+4 more in the EiBi file"], "15245.2": ["0700-0900", "1300-1400", "1400-1500", "1500-1600", "1600-1700", "1800-1900", "+4 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_voice_of_korea_kcbs",
@@ -882,7 +882,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes K); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6170": ["2000-2050"], "7570": ["1700-1750", "2300-2350"], "9425": ["2000-2050"], "12015": ["1700-1750", "2000-2050", "2300-2350"], "13760": ["1700-1750", "2300-2350"], "15245.2": ["1700-1750", "2300-2350"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_r_northern_europe_int",
@@ -893,7 +893,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6195": ["1900-2000"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_indy_radio",
@@ -904,7 +904,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes S); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"6931": ["0000-2400 irr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_vaticana",
@@ -915,7 +915,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes BY, LTO, R, RO, UK); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"7250": ["0810-0920 Su"], "7360": ["0500-0520", "0520-0540", "1620-1640"], "9710": ["0440-0500", "0500-0520", "0520-0540", "0705-0800 Su", "0810-0920 Su", "1640-1700", "+1 more in the EiBi file"], "11815": ["0440-0500", "0500-0520", "1640-1700"], "15595": ["0930-1050 Su"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_roll_fm",
@@ -926,7 +926,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes NEu; language codes FI); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"7400": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_free_radio_sce_holland",
@@ -937,7 +937,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"7400": ["0852-1335 8Nov"], "7700": ["0852-1335 8Nov"], "9300": ["0852-1335 8Nov"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_nova_int",
@@ -948,7 +948,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu, WEu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"7425": ["1700-1800 1Nov"], "9530": ["1000-1600 Su"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_the_mighty_kbc",
@@ -959,7 +959,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes WEu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"7425": ["2000-2100 Sa"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_bible_voice",
@@ -970,7 +970,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R, UD); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"7590": ["1800-1830 Su", "1830-1900 Su"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_svo_olimpia_radio",
@@ -981,7 +981,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes SEu; language codes GR); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"8776": ["1145-1245", "1945-2005"], "13134": ["1145-1245", "1945-2005"], "17341": ["1145-1245", "1945-2005"], "22720": ["1145-1245", "1945-2005"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_darc",
@@ -992,7 +992,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"9670": ["1000-1100 Su"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_voice_of_vietnam",
@@ -1003,7 +1003,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D, E, F, R, S, VN); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"9835": ["1600-1630", "1630-1700", "1700-1800", "1800-1830", "1830-1900", "1900-1930", "+5 more in the EiBi file"], "11885": ["1600-1630", "1630-1700", "1700-1800", "1800-1830", "1830-1900", "1900-1930", "+5 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_mwv_new_life_station",
@@ -1014,7 +1014,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"9845": ["1900-2000"], "9885": ["1800-1900"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_mwv_the_light_of_life",
@@ -1025,7 +1025,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes WEu; language codes M); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11610": ["2100-2200"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_joystick",
@@ -1036,7 +1036,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes D); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11805": ["1100-1200 1.Su"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_air_akashvani_ext_sce",
@@ -1047,7 +1047,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E, F); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11900": ["1930-2030", "2000-2015 irr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_prague",
@@ -1058,7 +1058,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11965": ["1600-1630 We"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_radio_exterior_espana",
@@ -1069,7 +1069,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11965": ["1600-1630 Sa"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_bbc",
@@ -1080,7 +1080,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11965": ["1700-1730"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_wrn_vsemirnaya_radioset",
@@ -1091,7 +1091,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"11965": ["1500-1800"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_sw_wmlk_bethel_pa",
@@ -1102,7 +1102,7 @@
       "what": "Shortwave broadcast aimed at Europe (EiBi target codes Eu; language codes E); the station and its UTC times are in the EiBi file, schedules change each season and some transmissions are off air.",
       "times_utc": {"15150": ["1200-1700 Su-Fr"], "17525": ["1730-2230 Su-Fr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_radio_rossii",
@@ -1113,7 +1113,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"999": ["1100-1500"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_sm_radio_dessau",
@@ -1124,7 +1124,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu, Eu; language codes D); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1386": ["1430-1500 23Dec", "1430-1500 24Dec"], "1467": ["2000-2100 22Nov"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_nhk_radio_japan",
@@ -1135,7 +1135,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1386": ["1500-1515 Mo-Fr", "1500-1520 SaSu", "1700-1720", "1730-1750"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_polskie_radio",
@@ -1146,7 +1146,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu; language codes D, E); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1386": ["1300-1400", "1530-1600", "1630-1700"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_ukrainian_radio",
@@ -1157,7 +1157,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu; language codes BU, BY, SK, UK); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1386": ["0200-0208 2356", "2130-0330", "2200-2208 Mo-Th", "2300-2308 Mo-Fr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_radio_liberty",
@@ -1168,7 +1168,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1386": ["1830-2130"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_vesti_fm",
@@ -1179,7 +1179,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes EEu; language codes R); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1413": ["1800-0500"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_mw_mystery_for_joy",
@@ -1190,7 +1190,7 @@
       "what": "Medium-wave broadcast aimed at Europe (EiBi target codes Eu; language codes F); the UTC times are in the EiBi file, schedules change each season.",
       "times_utc": {"1467": ["2000-2030"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_jjy_id_x15_x45",
@@ -1201,7 +1201,7 @@
       "what": "Time signal station JJY (ID x15,x45): standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"40": ["0000-2400"], "60": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_wwvb_colorado",
@@ -1212,7 +1212,7 @@
       "what": "Time signal station WWVB Colorado: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"60": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_rbu_time_signal",
@@ -1223,7 +1223,7 @@
       "what": "Time signal station RBU Time Signal: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"66.66": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_bpc_time_signal",
@@ -1234,7 +1234,7 @@
       "what": "Time signal station BPC Time Signal: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"68.5": ["0000-2100"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_bpl_time_signal",
@@ -1245,7 +1245,7 @@
       "what": "Time signal station BPL Time Signal: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"100": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_bpm_xian",
@@ -1256,7 +1256,7 @@
       "what": "Time signal station BPM Xian: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"2500": ["0730-0100"], "5000": ["0000-2400"], "10000": ["0000-2400"], "15000": ["0100-0900"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_wwvh_hawaii_f_ann",
@@ -1267,7 +1267,7 @@
       "what": "Time signal station WWVH Hawaii (f.ann.): standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"2500": ["0000-2400"], "5000": ["0000-2400"], "10000": ["0000-2400"], "15000": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_hla_taedok",
@@ -1278,7 +1278,7 @@
       "what": "Time signal station HLA Taedok: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"5000": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_lol_buenos_aires",
@@ -1289,7 +1289,7 @@
       "what": "Time signal station LOL Buenos Aires: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"10000": ["1400-1500 Mo-Fr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_ppe_observatorio_nac",
@@ -1300,7 +1300,7 @@
       "what": "Time signal station PPE Observatorio Nac.: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"10000": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_italcable",
@@ -1311,7 +1311,7 @@
       "what": "Time signal station ItalCable: standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"10000": ["0000-2400"], "15000": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_ts_mikes_espoo_1_w",
@@ -1322,7 +1322,7 @@
       "what": "Time signal station MIKES Espoo (1 W): standard-frequency and time transmissions listed by EiBi (code -TS); hours in UTC in times_utc. The listing does not state the modulation.",
       "times_utc": {"25000": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_volmet_raf_volmet_military_1",
@@ -1333,7 +1333,7 @@
       "what": "Aviation weather broadcast (VOLMET) of the RAF, listed by EiBi; hours in UTC in times_utc.",
       "times_utc": {"5450": ["0000-2400"], "11253": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_dwd_2_pinneberg_rtty",
@@ -1344,7 +1344,7 @@
       "what": "Weather transmission DWD 2 Pinneberg RTTY (fax or RTTY as the station name says); EiBi target codes Eu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"147.3": ["0000-2400"], "11039": ["0000-2400"], "14467.3": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_cross_corsen_radio_wx",
@@ -1355,7 +1355,7 @@
       "what": "Weather transmission CROSS Corsen Radio Wx (fax or RTTY as the station name says); EiBi target codes WEu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"1650": ["0000-0015", "0503-0518", "0600-0615", "0635-0645", "0715-0730", "1835-1845", "+4 more in the EiBi file"], "2677": ["0635-0645", "0715-0730", "1835-1845", "1915-1930", "2000-2015", "2100-2115", "+1 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_cross_la_garde_radio_wx",
@@ -1366,7 +1366,7 @@
       "what": "Weather transmission CROSS La Garde Radio Wx (fax or RTTY as the station name says); EiBi target codes WEu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"1696": ["0003-0018", "0403-0418", "0603-0618", "0707-0717", "0733-0743", "0803-0818", "+12 more in the EiBi file"], "2677": ["0003-0018", "0403-0418", "0603-0618", "0633-0643", "0707-0717", "0733-0743", "+11 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_gya_northwood_meteo_fax",
@@ -1377,7 +1377,7 @@
       "what": "Weather transmission GYA Northwood Meteo Fax (fax or RTTY as the station name says); EiBi target codes WEu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"2618.5": ["2200-0500"], "4610": ["0500-0600", "0600-2000", "2000-2200", "2200-0500"], "8040": ["0500-0600", "0600-2000", "2000-2200", "2200-0500"], "11086.5": ["0600-2000"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_netherlands_coastgd_wx",
@@ -1388,7 +1388,7 @@
       "what": "Weather transmission Netherlands Coastgd Wx (fax or RTTY as the station name says); EiBi target codes WEu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"3673": ["0333-0343", "0733-0743", "0940-0950", "1133-1143", "1533-1543", "1933-1943", "+2 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_dwd_pinneberg_met_fax",
@@ -1399,7 +1399,7 @@
       "what": "Weather transmission DWD Pinneberg Met Fax (fax or RTTY as the station name says); EiBi target codes Eu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"3855": ["0430-0545", "0638-1155", "1236-1551", "1636-1655", "1800-1947", "2035-2300"], "7880": ["0430-0545", "0638-1155", "1236-1551", "1636-1655", "1800-1947", "2035-2300"], "13882.5": ["0430-0545", "0638-1155", "1236-1551", "1636-1655", "1800-1947", "2035-2300"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_swa18_athens_meteo_fax",
@@ -1410,7 +1410,7 @@
       "what": "Weather transmission SWA18 Athens Meteo Fax (fax or RTTY as the station name says); EiBi target codes SEE; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"4481.3": ["0845-1100"], "8105": ["0845-1100"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_dwd_1_pinneberg_rtty",
@@ -1421,7 +1421,7 @@
       "what": "Weather transmission DWD 1 Pinneberg RTTY (fax or RTTY as the station name says); EiBi target codes Eu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"4583": ["0000-2400"], "7646": ["0000-2400"], "10100.8": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_dwd_pinneberg",
@@ -1432,7 +1432,7 @@
       "what": "Weather transmission DWD Pinneberg (fax or RTTY as the station name says); EiBi target codes Eu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"6180": ["0600-0630", "1200-1230", "1600-1630", "2000-2030"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_rbw_murmansk_meteo_fax",
@@ -1443,7 +1443,7 @@
       "what": "Weather transmission RBW Murmansk Meteo Fax (fax or RTTY as the station name says); EiBi target codes NEu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"6328.5": ["0330-0355", "1030-1055", "1330-1355", "1445-1510", "2000-2025"], "8444": ["0330-0355", "1030-1055", "1330-1355", "1445-1510", "2000-2025"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_wx_dwd_polarstern_fax_rtty",
@@ -1454,7 +1454,7 @@
       "what": "Weather transmission DWD Polarstern Fax/RTTY (fax or RTTY as the station name says); EiBi target codes Eu; hours in UTC in times_utc. Decoding needs software; a receiver only hears the data signal.",
       "times_utc": {"11638": ["0000-2400 irr"], "15988": ["0000-2400 irr"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_coast_telenor_kystradio_north",
@@ -1465,7 +1465,7 @@
       "what": "Coast radio station Telenor Kystradio North: scheduled transmissions listed by EiBi (target codes NEu); a service network, hours in UTC in times_utc.",
       "times_utc": {"1635": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1659": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1695": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1710": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1713": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1722": ["0233-0248", "0633-0648", "1033-1048", "1433-1448", "1833-1848", "2233-2248"], "1731": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1743": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "1770": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"], "4357": ["0233-0248", "0633-0648", "1033-1048", "1203-1218", "1433-1448", "1833-1848", "+2 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_coast_las_palmas_radio",
@@ -1476,7 +1476,7 @@
       "what": "Coast radio station Las Palmas Radio: scheduled transmissions listed by EiBi (target codes NAO, SEu, WAf); a service network, hours in UTC in times_utc.",
       "times_utc": {"1644": ["2235-2250"], "1689": ["0000-2400", "0633-0648", "1040-1055", "1603-1618", "2110-2125", "2235-2250"], "8861": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_coast_valencia_radio",
@@ -1487,7 +1487,7 @@
       "what": "Coast radio station Valencia Radio: scheduled transmissions listed by EiBi (target codes SEu); a service network, hours in UTC in times_utc.",
       "times_utc": {"1656": ["0000-2400", "0233-0248", "0840-0855", "0903-0918", "1503-1518", "2003-2018", "+2 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_coast_coruna_radio",
@@ -1498,7 +1498,7 @@
       "what": "Coast radio station Coruña Radio: scheduled transmissions listed by EiBi (target codes SEu); a service network, hours in UTC in times_utc.",
       "times_utc": {"1677": ["0000-2400", "0703-0718", "0903-0918", "1503-1518", "1900-1919", "1935-1944", "+3 more in the EiBi file"], "1698": ["0000-2400", "0703-0718", "0903-0918", "1503-1518", "1900-1919", "1935-1944", "+3 more in the EiBi file"], "1707": ["0000-2400", "0703-0718", "0903-0918", "1503-1518", "1900-1919", "1935-1944", "+3 more in the EiBi file"], "1764": ["0703-0718", "1303-1318", "1903-1918"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_coast_malin_head_coastguard",
@@ -1509,7 +1509,7 @@
       "what": "Coast radio station Malin Head Coastguard: scheduled transmissions listed by EiBi (target codes WEu); a service network, hours in UTC in times_utc.",
       "times_utc": {"1677": ["0033-0048", "0433-0448", "0833-0848", "1233-1248", "1633-1648", "2033-2048"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_coast_telenor_kystradio_south",
@@ -1520,7 +1520,7 @@
       "what": "Coast radio station Telenor Kystradio South: scheduled transmissions listed by EiBi (target codes NEu); a service network, hours in UTC in times_utc.",
       "times_utc": {"1680": ["0233-0248", "0633-0648", "1033-1048", "1215-1230", "1433-1448", "1833-1848", "+3 more in the EiBi file"], "1692": ["0233-0248", "0633-0648", "1033-1048", "1215-1230", "1433-1448", "1833-1848", "+3 more in the EiBi file"], "1728": ["0233-0248", "0633-0648", "1033-1048", "1215-1230", "1433-1448", "1833-1848", "+3 more in the EiBi file"], "1782": ["0233-0248", "0633-0648", "1033-1048", "1215-1230", "1433-1448", "1833-1848", "+3 more in the EiBi file"], "1785": ["0233-0248", "0633-0648", "1033-1048", "1215-1230", "1433-1448", "1833-1848", "+3 more in the EiBi file"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     },
     {
       "id": "eibi_aeradio_shannon_aeradio",
@@ -1531,7 +1531,7 @@
       "what": "Shannon Aeradio (Ireland): aeronautical radio on shortwave for the North Atlantic (EiBi target codes NAO, language code E); frequency families A to J, hours in UTC in times_utc.",
       "times_utc": {"2860": ["0000-2400"], "2869": ["0000-2400"], "2872": ["1800-0900"], "2881": ["0000-2400"], "2890": ["0000-2400"], "2899": ["1800-0900"], "2944": ["0000-2400"], "2965": ["0000-2400"], "2971": ["0100-0800"], "2992": ["0000-2400"], "3016": ["0100-0900", "1800-2200"], "3446": ["0000-2400"], "3458": ["0000-2400"], "3473": ["0000-2400"], "3476": ["0100-0800"], "3488": ["0000-2400"], "3491": ["0000-2400"], "4651": ["0000-2400"], "4666": ["0000-2400"], "4675": ["0100-0800", "1100-1800"], "4684": ["0000-2400"], "5460": ["0000-2400"], "5481": ["0000-2400"], "5484": ["0000-2400"], "5559": ["0000-2400"], "5568": ["0000-2400"], "5577": ["0000-2400"], "5583": ["0000-2400"], "5598": ["0000-2400"], "5616": ["0000-2400"], "5649": ["0000-2400"], "6547": ["0000-2400"], "6550": ["0000-2400"], "6556": ["0000-2400"], "6595": ["0000-2400"], "6622": ["1000-1800"], "6667": ["0000-2400"], "8831": ["1000-1800"], "8864": ["0900-2100"], "8879": ["0900-2100"], "8891": ["0000-2400"], "8906": ["0900-2100"], "8954": ["0000-2400"], "10021": ["0000-2400"], "10036": ["0000-2400"], "10066": ["0000-2400"], "11276": ["0000-2400"], "11279": ["0000-2400"], "11336": ["0000-2400"], "11363": ["0000-2400"], "13291": ["0000-2400"], "13306": ["0000-2400"], "17946": ["0000-2400"]},
       "source": "https://www.eibispace.de/dx/sked-b26.csv",
-      "source_note": "EiBi schedule B26 (winter 2026/27, free to use per the author's readme); target codes and times are from that file"
+      "source_note": "EiBi schedule B26 (winter 2026/27); the author's readme (http://www.eibispace.de/dx/README.TXT) says the lists are free to download, use, copy or distribute; target codes and times are from that file"
     }
   ]
 }

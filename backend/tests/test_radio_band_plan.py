@@ -369,9 +369,25 @@ def test_entries_that_are_not_objects_are_skipped(tmp_path, monkeypatch):
 
 IARU_CW = {  # IARU Region 1 HF band plan 2020, segmenti CW (Morse) delle bande radioamatori
     "cw_2200m": [135.7, 137.8], "cw_630m": [472, 475], "cw_160m": [1810, 1838], "cw_80m": [3500, 3570],
-    "cw_40m": [7000, 7040], "cw_30m": [10100, 10130], "cw_20m": [14000, 14060], "cw_17m": [18068, 18095],
+    "cw_40m": [7000, 7040], "cw_30m": [10100, 10130], "cw_20m": [14000, 14070], "cw_17m": [18068, 18095],
     "cw_15m": [21000, 21070], "cw_12m": [24890, 24915], "cw_10m": [28000, 28070],
 }
+
+
+def test_every_eibi_entry_cites_the_readme_that_allows_the_use():
+    eibi = [e for e in every_entry() if e["id"].startswith("eibi_")]
+    assert len(eibi) == 97
+    for e in eibi:  # la licenza dichiarata e' quella che il readme dice, con l'indirizzo dove si legge
+        assert "eibispace.de/dx/README.TXT" in e["source_note"] and "free to download, use, copy or distribute" in e["source_note"], e["id"]
+
+
+def test_cw_20m_reaches_the_qrp_centre_of_activity_up_to_14070():
+    # nel PDF IARU R1 2020 la riga 14060-14070 e' CW (centro QRP a 14060): la voce non si ferma a 14060
+    for khz in (14000, 14055, 14060, 14065, 14070):
+        assert "cw_20m" in ids(bp.band_plan(freq_khz=khz)), khz
+    assert "cw_20m" not in ids(bp.band_plan(freq_khz=14071))
+    what = next(e for e in every_entry(category="amateur") if e["id"] == "cw_20m")["what"]
+    assert "14060 kHz CW QRP centre of activity" in what and "14055 kHz QRS" in what
 
 
 def test_cb_has_forty_channels_and_the_channels_the_source_names():
