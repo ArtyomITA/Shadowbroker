@@ -60,6 +60,9 @@ def load_registry(path: Path | None = None) -> list[dict[str, Any]]:
         for key in ("name", "licence"):
             if not isinstance(it.get(key), str) or not it[key].strip():
                 raise ValueError(f"radio_dati.json: {ident}: {key} is required")
+        for key in ("what_it", "licence_it"):  # the Italian text the start page shows: optional, but never empty or not text
+            if key in it and (not isinstance(it[key], str) or not it[key].strip()):
+                raise ValueError(f"radio_dati.json: {ident}: {key} must be text")
         if it["via"] == "wizard":
             name = it.get("file")
             if not isinstance(name, str) or Path(name).name != name or name.startswith("."):
@@ -115,7 +118,7 @@ def _link(item: dict[str, Any]) -> str | None:
 def item_state(item: dict[str, Any], folder: Path | None = None) -> dict[str, Any]:
     """One item with where it stands: in_repo / auto / online / present / partial / missing."""
     folder = folder or data_dir()
-    out = {k: item.get(k) for k in ("id", "name", "via", "what", "licence", "info_url", "countries", "used_by", "read_by", "needs_ok", "note", "size_bytes")}
+    out = {k: item.get(k) for k in ("id", "name", "via", "what", "what_it", "licence", "licence_it", "info_url", "countries", "used_by", "read_by", "needs_ok", "note", "size_bytes")}
     out["link"] = _link(item)
     out.update(present=None, path=None, bytes_on_disk=None)
     via = item["via"]

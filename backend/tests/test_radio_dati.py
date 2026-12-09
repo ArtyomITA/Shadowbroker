@@ -92,6 +92,12 @@ def test_the_real_registry_is_valid_and_complete():
     assert by["ofcom_wtr"]["size_bytes"] == 53681282 and by["ised_tafl"]["size_bytes"] == 45785316
 
 
+def test_every_real_item_has_the_italian_text_the_start_page_shows():
+    for st in rd.status()["items"]:
+        assert st["what_it"] and st["licence_it"], st["id"]
+        assert st["what_it"] != st["what"] and st["licence_it"] != st["licence"], st["id"]  # translated, not copied
+
+
 def test_the_ones_that_ship_with_the_repo_are_really_there():
     for st in rd.status()["items"]:
         if st["via"] == "repo":
@@ -108,6 +114,8 @@ def test_the_ones_that_ship_with_the_repo_are_really_there():
     ({"download_url": "ftp://example.com/x"}, "https"),
     ({"hosts": ["altro.example"]}, "host listed in hosts"),
     ({"size_bytes": 0}, "size_bytes"),
+    ({"what_it": ""}, "what_it must be text"),
+    ({"licence_it": 5}, "licence_it must be text"),
 ])
 def test_a_broken_registry_is_an_error(tmp_path, change, why):
     good = item(1)
