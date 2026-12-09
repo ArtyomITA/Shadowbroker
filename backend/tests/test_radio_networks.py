@@ -332,6 +332,16 @@ def test_a_clamped_radius_is_said(net):
     assert "limited" not in rn.networks_near(52.52, 13.405).get("note", "")
 
 
+def test_a_radius_raised_to_the_minimum_is_said_and_a_boolean_is_refused(net):
+    for asked in (0, -3, 0.5):
+        out = rn.networks_near(52.52, 13.405, radius_km=asked)
+        assert out["radius_km"] == 1.0 and "radius_km was raised to 1 km" in out["note"]
+    assert "raised" not in rn.networks_near(52.52, 13.405, radius_km=1).get("note", "")
+    assert "raised" not in rn.networks_near(52.52, 13.405).get("note", "")
+    with pytest.raises(ValueError, match="radius_km must be a number"):
+        rn.networks_near(52.52, 13.405, radius_km=True)
+
+
 def test_expired_cache_entries_are_dropped_when_a_new_one_is_stored(net):
     rn._cache[("osm", "old", ())] = (0.0, ({}, 0.0))  # scaduta da sempre
     rn._cache[("osm", "fresh", ())] = (rn.time.monotonic() + 1000, ({}, 0.0))

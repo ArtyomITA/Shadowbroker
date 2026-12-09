@@ -361,6 +361,8 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
     """Le reti radio note in una zona, ciascuna con rete (pubblica/privata), categoria, digitale/analogica, cifrata solo se
     la fonte lo dice, e la fonte. Una fonte che non risponde e' un errore nella lista `sources`, non una zona vuota."""
     lat, lng = _center(lat, lng)
+    if isinstance(radius_km, bool):  # True non e' "1 km"
+        raise ValueError("radius_km must be a number")
     radius = _number("radius_km", radius_km, DEFAULT_RADIUS_KM, 1.0, MAX_RADIUS_KM)
     limit = int(_number("limit", limit, DEFAULT_LIMIT, 1, MAX_LIMIT))
     start = int(_number("offset", offset, 0, 0, 1e6))
@@ -431,6 +433,8 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         notes.append(f"the OpenStreetMap query was cut at {OSM_ELEMENT_CAP} elements: use a smaller radius_km to see the rest")
     if radius_km not in (None, "") and float(radius_km) > radius:
         notes.append(f"radius_km was limited to {radius:g} km")
+    elif radius_km not in (None, "") and float(radius_km) < radius:
+        notes.append(f"radius_km was raised to {radius:g} km, the smallest zone this command reads")
     if not matched and rows:
         notes.append(f"0 networks match the filters you asked for, but the zone has {len(rows)} before the filters: ask again without them to see what is there")
     elif answered and not matched and not rows and not failed:
