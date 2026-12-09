@@ -339,8 +339,18 @@ def _radioid_networks(lat: float, lng: float) -> tuple[list[dict[str, Any]], dic
         })
     meta = {"name": "radioid", "ok": True, "provider": "RadioID.net DMR repeater list", "licence": "not stated: the terms page was behind a browser check and was not read",
             "data_date": None, "retrieved_at": datetime.fromtimestamp(got_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "queried_cities": cities, "elements": len(out), "note": "listed by city name: a repeater in a nearby town is not here"}
+            "queried_cities": cities, "country": country or None, "elements": len(out), "note": "listed by city name: a repeater in a nearby town is not here"}
     return out, meta
+
+
+def _not_covered(country: str | None) -> str:
+    """NOT_COVERED plus, per national register of the point's country, what is missing and where to get it (T43)."""
+    try:
+        from services import radio_dati
+        lines = radio_dati.register_lines(country)
+    except Exception:  # un registro dati illeggibile non deve far cadere il comando: lo si dice
+        lines = ["the registry of optional data files could not be read: ask the operator to check radio_dati"]
+    return NOT_COVERED + "".join(f" | {line}" for line in lines)
 
 
 def _run(name: str, fn, *args) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -409,7 +419,8 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
     out: dict[str, Any] = {
         "center": [round(lat, 4), round(lng, 4)], "radius_km": radius, "networks": page, "count": len(matched), "shown": len(page),
         "omitted": max(0, len(matched) - start - len(page)), "total_before_filters": len(rows), "sources": sources,
-        "complete": len(answered) == len(sources), "rows_note": ROWS_NOTE, "works_now_note": WORKS_NOW_NOTE, "not_covered": NOT_COVERED,
+        "complete": len(answered) == len(sources), "rows_note": ROWS_NOTE, "works_now_note": WORKS_NOW_NOTE,
+        "not_covered": _not_covered(next((s.get("country") for s in sources if s.get("name") == "radioid"), None)),
     }
     if out["omitted"]:
         out["next_offset"] = start + len(page)

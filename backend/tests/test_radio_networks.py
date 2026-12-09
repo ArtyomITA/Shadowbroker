@@ -68,11 +68,12 @@ class Net:
 
 
 @pytest.fixture
-def net(monkeypatch):
+def net(monkeypatch, tmp_path):
     n = Net()
     monkeypatch.setattr(rn.requests, "get", n)
     monkeypatch.setattr(rn.time, "sleep", lambda s: None)
     monkeypatch.delenv(rn.SOURCES_ENV, raising=False)
+    monkeypatch.setenv("RADIO_DATI_DIR", str(tmp_path / "radio_dati"))  # mai i file veri della macchina
     for d in (rn._cache, rn._last_call, rn._cooldown):
         d.clear()
     return n
@@ -347,6 +348,56 @@ def test_expired_cache_entries_are_dropped_when_a_new_one_is_stored(net):
     rn._cache[("osm", "fresh", ())] = (rn.time.monotonic() + 1000, ({}, 0.0))
     rn.networks_near(52.52, 13.405, 20)
     assert ("osm", "old", ()) not in rn._cache and ("osm", "fresh", ()) in rn._cache and len(rn._cache) == 4  # la fresca + osm, nominatim, radioid (Berlino: un solo nome di citta')
+
+
+# ------------------------------------------------------------------ i registri nazionali (T43)
+
+def _at(net, city, country):
+    net.answers[NOMINATIM] = Resp({"address": {"city": city, "country": country}, "namedetails": {"name": city}})
+
+
+def test_a_country_without_a_register_gets_the_plain_not_covered_text(net):
+    out = rn.networks_near(52.52, 13.405, 20)  # Berlino: Germania, nessun registro nel passo Radio
+    assert out["not_covered"] == rn.NOT_COVERED
+    assert out["sources"][1]["country"] == "Germany"
+
+
+def test_the_register_of_the_points_country_is_named_with_link_weight_licence_and_the_wizard(net):
+    _at(net, "London", "United Kingdom")
+    nc = rn.networks_near(51.5, -0.12, 20)["not_covered"]
+    assert nc.startswith(rn.NOT_COVERED + " | missing ofcom_wtr") and "static.ofcom.org.uk" in nc and "MB" in nc and "licence:" in nc
+    assert "Radio step of the start page" in nc
+    assert "ised_tafl" not in nc and "fcc_uls" not in nc  # i registri di altri paesi non c'entrano
+
+
+def test_a_register_on_disk_is_said_to_be_there_but_not_read_yet(net, tmp_path):
+    folder = tmp_path / "radio_dati"
+    folder.mkdir()
+    (folder / "ised-TAFL_LandMobile.zip").write_bytes(b"x")
+    _at(net, "Toronto", "Canada")
+    nc = rn.networks_near(43.65, -79.38, 20)["not_covered"]
+    assert "ised_tafl is on disk but radio_networks_near does not read it yet" in nc and "missing ised_tafl" not in nc
+
+
+def test_when_the_country_is_unknown_every_register_is_named_with_its_country(net):
+    net.answers[NOMINATIM] = requests.ConnectionError("c")
+    out = rn.networks_near(52.52, 13.405, 20)
+    assert out["complete"] is False
+    nc = out["not_covered"]
+    for rid in ("ofcom_wtr", "ised_tafl", "fcc_uls_lmpriv", "fcc_uls_lmcomm"):
+        assert f"missing {rid}" in nc
+    assert "United Kingdom: missing ofcom_wtr" in nc and "Canada: missing ised_tafl" in nc and "United States: missing fcc_uls_lmpriv" in nc
+
+
+def test_an_unreadable_registry_is_said_and_the_command_still_answers(net, monkeypatch):
+    from services import radio_dati
+
+    def boom(country):
+        raise ValueError("registry broken")
+
+    monkeypatch.setattr(radio_dati, "register_lines", boom)
+    out = rn.networks_near(52.52, 13.405, 20)
+    assert out["count"] > 0 and out["not_covered"].startswith(rn.NOT_COVERED) and "could not be read" in out["not_covered"]
 
 
 def test_point_without_a_city_skips_radioid_but_says_so(net):
