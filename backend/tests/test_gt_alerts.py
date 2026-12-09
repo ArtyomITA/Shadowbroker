@@ -114,3 +114,24 @@ def test_top_gt_alerts_disabled(monkeypatch) -> None:
     reset_gt_engine()
     report = top_gt_alerts(limit=3)
     assert report["alerts"] == []
+
+
+
+def test_http_alerts_route_passes_the_offset_it_promises(monkeypatch) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from routers import analytics as route
+
+    asked = []
+    monkeypatch.setattr(route, "gt_analytics_enabled", lambda: True)
+    monkeypatch.setattr(route, "top_gt_alerts", lambda **kw: asked.append(kw) or {"alerts": [], "offset": kw["offset"]})
+    app = FastAPI()
+    app.state.limiter = route.limiter
+    app.include_router(route.router)
+    client = TestClient(app)
+    out = client.get("/api/analytics/alerts", params={"limit": 3, "offset": 3}).json()
+    assert asked[-1] == {"limit": 3, "offset": 3} and out["offset"] == 3 and out["enabled"] is True
+    client.get("/api/analytics/alerts", params={"limit": 99, "offset": -4})
+    assert asked[-1] == {"limit": 25, "offset": 0}  # i tetti di prima restano: 25 per pagina, offset mai negativo
+    client.get("/api/analytics/alerts")
+    assert asked[-1] == {"limit": 8, "offset": 0}

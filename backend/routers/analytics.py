@@ -224,15 +224,16 @@ async def analytics_rolling(
 async def analytics_top_alerts(
     request: Request,
     limit: int = 8,
+    offset: int = 0,
 ) -> dict[str, Any]:
-    """Top GT risk regions ranked by score — fly-to targets for the map."""
+    """Top GT risk regions ranked by score — fly-to targets for the map; `offset` pages past the first `limit`."""
     if not gt_analytics_enabled():
         return {
             "enabled": False,
             "message": "Strategic Risk Analytics is disabled.",
         }
 
-    report = top_gt_alerts(limit=max(1, min(limit, 25)))
+    report = top_gt_alerts(limit=max(1, min(limit, 25)), offset=max(0, offset))
     report["enabled"] = True
     return report
 
