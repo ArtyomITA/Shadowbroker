@@ -2649,7 +2649,7 @@ async def agent_tool_manifest(request: Request):
                 "name": "tune_sdr",
                 "type": "view",
                 "description": "Select a public KiwiSDR receiver in the SDR TRACKER panel and prepare the tuning (frequency and mode) for the operator. "
-                               "It opens no window and plays nothing: listening starts only when the operator presses TUNE IN there, with the KiwiSDR consent as always."
+                               "It opens no window and plays nothing: listening starts only when the operator presses TUNE IN there, with the KiwiSDR consent as always. "
                                "The answer is 'requested', never 'listening'. Any frequency up to 30 MHz can be requested (the answer carries `rete`: pubblica, privata or non classificata); "
                                "above 30 MHz a KiwiSDR cannot receive and nothing is requested. Receive only. View-only: allowed on the restricted tier.",
                 "parameters": {

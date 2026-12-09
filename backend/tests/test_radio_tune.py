@@ -162,3 +162,14 @@ def test_the_new_action_is_not_replayed_to_a_new_window():
     from routers import ai_intel
 
     assert "tune_sdr" not in ai_intel._REPLAY_VIEW_ACTIONS
+
+
+def test_the_descriptions_name_the_real_button_and_do_not_glue_sentences():
+    """The model reads these texts: the button is TUNE IN (not LISTEN) and two adjacent strings keep their space."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    ai = (root / "routers" / "ai_intel.py").read_text(encoding="utf-8")
+    assert "LISTEN" not in ai and "LISTEN" not in (root / "services" / "openclaw_channel.py").read_text(encoding="utf-8")
+    assert "presses TUNE IN there, with the KiwiSDR consent as always. \"" in ai
+    assert "TUNE IN" in rt.LISTEN_NOTE and "LISTEN " not in rt.LISTEN_NOTE.replace("not listening", "")
