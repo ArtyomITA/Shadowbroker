@@ -863,3 +863,9 @@ def test_open_ws_closes_the_socket_when_the_handshake_fails(monkeypatch):
         server.shutdown()
     assert made and made[0].fileno() == -1  # chiuso
 
+
+
+def test_the_limits_are_the_ones_the_contract_declares() -> None:
+    # CONTRATTI-COMANDI.md 13.3: gli altri test usano queste costanti per nome, qui si fissa il valore
+    assert (sm.MIN_GAP_S, sm.PER_RECEIVER_GAP_S, sm.MAX_PER_HOUR) == (20.0, 120.0, 20)
+    assert (sm.SETTLE_FRAMES, sm.SAMPLE_FRAMES, sm.OPEN_TIMEOUT_S, sm.DEADLINE_S) == (12, 40, 6.0, 10.0)
