@@ -52,7 +52,8 @@ _ALIASES: dict[str, tuple[tuple[str, ...], bool]] = {
 }
 NATIONAL_NOTE = (
     "police, fire and ambulance networks are national and licensed per area: this plan lists only the international "
-    "distress and search-and-rescue frequencies that have a verified source"
+    "distress and search-and-rescue frequencies that have a verified source; the networks known in a zone (BOS, GSM-R, "
+    "emergency-service sites, amateur repeaters) are in radio_networks_near(lat, lng)"
 )
 
 

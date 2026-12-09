@@ -1,0 +1,430 @@
+"""Radio, tappa 1 (T42): le reti radio in una zona, da fonti aperte. Solo letture: niente trasmissione, nessun
+collegamento a ricevitori.
+
+Fonti senza chiave, una richiesta alla volta per fonte, con cache e un User-Agent onesto:
+- OpenStreetMap via Overpass (ODbL): tralicci e antenne con i tag communication:* (BOS, GSM-R, emergenza, PMR,
+  ponti radioamatoriali, aeronautica). Dice che li' c'e' una rete e chi la gestisce; la frequenza solo dove il tag
+  o la tabella dei fatti con fonte la danno.
+- RadioID (ponti DMR radioamatoriali), per citta' del punto: l'elenco non ha coordinate.
+Fuori da queste fonti: i registri delle licenze (FCC ULS, Ofcom, ISED sono file grandi, non scaricati) e gli
+scanner (OpenMHz, RadioReference: chiave o blocco). Un elenco vuoto qui NON dice che in zona non ci sia niente:
+una fonte che non risponde e' scritta come errore, mai come zona vuota.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Any
+
+import requests
+
+from services.near_summary import _center, _clean
+from services.radio_band_plan import RETE_PRIVATE, RETE_PUBLIC, RETE_UNKNOWN, rete_fields
+from services.radio_receive import _number
+
+USER_AGENT = "Vergilius-research/1.0 (read-only, low rate)"
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+RADIOID_URL = "https://radioid.net/api/dmr/repeater/"
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
+DEFAULT_RADIUS_KM, MAX_RADIUS_KM = 15.0, 50.0
+DEFAULT_LIMIT, MAX_LIMIT = 20, 50
+OSM_ELEMENT_CAP = 300  # il tetto della query: se arriva a tanto la risposta dice che e' tagliata
+OVERPASS_SERVER_S, OVERPASS_CLIENT_S, RADIOID_CLIENT_S, NOMINATIM_CLIENT_S = 15, 20.0, 6.0, 6.0  # in parallelo: il caso peggiore sta sotto i 30 s del comando
+MAX_BYTES = 2_000_000  # un risultato piu' grosso e' un errore dichiarato, mai letto a meta'
+CACHE_TTL_S = 3600.0
+COOLDOWN_S = 60.0  # dopo un errore la fonte non si richiama per un minuto
+MIN_GAP_S = {"osm": 5.0, "radioid": 3.0, "nominatim": 1.1}
+SOURCES_ENV = "RADIO_NETWORKS_SOURCES"  # elenco separato da virgole; vuoto = spento
+
+CATEGORIES = ("public_safety", "railways", "airports", "companies", "amateur", "ports", "utilities", "transport", "security", "cb", "broadcast")
+_ALIASES = {
+    **{k: "public_safety" for k in ("police", "polizia", "carabinieri", "fire", "vigili", "pompieri", "vigili_del_fuoco", "health",
+                                    "sanita", "ambulanza", "ambulance", "118", "112", "civil_protection", "protezione_civile",
+                                    "emergency", "emergenza", "rescue", "soccorso", "bos")},
+    **{k: "railways" for k in ("railway", "rail", "ferrovie", "ferrovia", "treni", "gsm_r")},
+    **{k: "airports" for k in ("airport", "aviation", "aeroporti", "aeroporto", "aeronautical")},
+    **{k: "companies" for k in ("company", "aziende", "business", "pmr")},
+    **{k: "amateur" for k in ("ham", "radioamatori", "repeater", "ripetitori")},
+    **{k: "ports" for k in ("port", "porti", "harbour", "harbor")},
+    **{k: "utilities" for k in ("utility", "energia", "acqua")},
+    **{k: "transport" for k in ("taxi", "trasporti", "autobus", "bus")},
+    **{k: "security" for k in ("sicurezza", "vigilanza")},
+}
+NO_DATA_CATEGORIES = ("ports", "utilities", "transport", "security", "cb", "broadcast")
+NOT_COVERED = (
+    "not in these sources: national licence registers (FCC ULS, Ofcom, ISED: big files, not loaded) and scanner feeds "
+    "(OpenMHz, RadioReference: key or block); a network missing here may still exist. Public frequencies (CB, broadcast, "
+    "amateur bands) are in radio_band_plan"
+)
+WORKS_NOW_NOTE = (
+    "works_now is null for every network here: a live check exists only through radio_smeter on a KiwiSDR below 30 MHz, "
+    "and these networks are VHF/UHF; listing_status is what the source says, not a measurement"
+)
+
+_WIKI_BOS = "https://de.wikipedia.org/wiki/Digitalfunk_der_Beh%C3%B6rden_und_Organisationen_mit_Sicherheitsaufgaben"
+# Fatti per tipo di rete, ciascuno con la sua pagina: niente da memoria. Il tag OSM dice solo che li' c'e' un sito.
+KINDS: dict[str, dict[str, Any]] = {
+    "bos": {
+        "tag": "communication:bos", "yes": ("yes", "tetra", "y"), "category": "public_safety", "rete": RETE_PRIVATE,
+        "label": "BOS public-safety radio (police, fire, rescue, civil protection: the source does not split them)",
+        "digital": True, "system": "TETRA", "band": "380-385 MHz uplink, 390-395 MHz downlink (Germany)",
+        "encrypted": True, "facts_note": "the radio link is encrypted (air interface, plus end-to-end for all users); facts are for the German network",
+        "facts_source": _WIKI_BOS,
+    },
+    "gsm_r": {
+        "tag": "communication:gsm-r", "yes": ("yes",), "category": "railways", "rete": RETE_PRIVATE,
+        "label": "GSM-R railway radio", "digital": True, "system": "GSM-R",
+        "band": "876-880 MHz uplink, 921-925 MHz downlink (the standard band; some countries use other ranges)",
+        "facts_source": "https://en.wikipedia.org/wiki/GSM-R",
+    },
+    "emergency": {
+        "tag": "communication:emergency", "yes": ("yes",), "category": "public_safety", "rete": RETE_PRIVATE,
+        "label": "emergency-service radio site (the tag does not say which service or system)",
+    },
+    "pmr": {
+        "tag": "communication:pmr", "yes": ("yes",), "category": "companies", "rete": RETE_PRIVATE,
+        "label": "private mobile radio site (business radio; the tag does not say which system)",
+    },
+    "aeronautical": {
+        "tag": "communication:aeronautical", "yes": ("yes",), "category": "airports", "rete": RETE_PRIVATE,
+        "label": "aeronautical ground radio site", "band": "108-137 MHz is the VHF airband (the tag does not say which channel)",
+        "facts_source": "https://en.wikipedia.org/wiki/Airband",
+    },
+}
+REPEATER_TAG = "communication:amateur_radio:repeater"
+
+_cache: dict[tuple, tuple[float, Any]] = {}
+_last_call: dict[str, float] = {}
+_cooldown: dict[str, float] = {}
+_busy = {"osm": threading.Lock(), "radioid": threading.Lock(), "nominatim": threading.Lock()}
+_state_lock = threading.Lock()
+
+
+class SourceDown(Exception):
+    """Una fonte non ha risposto come serve: `reason` e' un dato, non un errore del comando."""
+
+    def __init__(self, reason: str, note: str):
+        super().__init__(note)
+        self.reason, self.note = reason, note
+
+
+def enabled_sources() -> list[str]:
+    raw = os.environ.get(SOURCES_ENV)
+    names = ["osm", "radioid"] if raw is None else [x.strip().lower() for x in raw.split(",") if x.strip()]
+    return [n for n in names if n in ("osm", "radioid")]  # nominatim non e' una fonte di reti: serve solo a dare il nome della citta' a radioid
+
+
+def _category(value: Any) -> str | None:
+    if value in (None, ""):
+        return None
+    word = re.sub(r"[\s\-]+", "_", str(value).strip().lower())
+    word = _ALIASES.get(word, word)
+    if word not in CATEGORIES:
+        raise ValueError(f"category must be one of {', '.join(CATEGORIES)} (or police, fire, health, civil_protection...)")
+    return word
+
+
+def _rete(value: Any) -> str | None:
+    if value in (None, ""):
+        return None
+    word = str(value).strip().lower()
+    word = {"public": RETE_PUBLIC, "private": RETE_PRIVATE, "unclassified": RETE_UNKNOWN}.get(word, word)
+    if word not in (RETE_PUBLIC, RETE_PRIVATE, RETE_UNKNOWN):
+        raise ValueError(f"rete must be {RETE_PUBLIC}, {RETE_PRIVATE} or {RETE_UNKNOWN}")
+    return word
+
+
+def _flag(name: str, value: Any, words: dict[str, bool] | None = None) -> bool | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool):
+        return value
+    word = str(value).strip().lower()
+    table = {"true": True, "yes": True, "1": True, "false": False, "no": False, "0": False, **(words or {})}
+    if word not in table:
+        raise ValueError(f"{name} must be true or false")
+    return table[word]
+
+
+def _fetch_json(source: str, url: str, params: dict[str, Any], timeout: float) -> tuple[Any, float]:
+    """GET con cache, una richiesta alla volta, pausa fra richieste e riposo dopo un errore. Ritorna (json, istante del dato)."""
+    key = (source, url, tuple(sorted((k, str(v)) for k, v in params.items())))
+    now = time.monotonic()
+    with _state_lock:
+        hit = _cache.get(key)
+        if hit and hit[0] > now:
+            return hit[1]
+        if _cooldown.get(source, 0.0) > now:
+            raise SourceDown("cooling_down", f"{source} failed a moment ago: not asked again for {_cooldown[source] - now:.0f} s")
+        wait = MIN_GAP_S[source] - (now - _last_call.get(source, -1e9))
+    if wait > 0:
+        time.sleep(wait)  # la pausa fra richieste alla stessa fonte e' al massimo di 5 s
+    if not _busy[source].acquire(blocking=False):
+        raise SourceDown("busy", f"another read of {source} is in progress")
+    try:
+        with _state_lock:
+            _last_call[source] = time.monotonic()
+        try:
+            resp = requests.get(url, params=params, timeout=timeout, allow_redirects=False,
+                                headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+            body = resp.content or b""
+        except requests.Timeout:
+            raise SourceDown("timeout", f"{source} did not answer within {timeout:g} s") from None
+        except requests.RequestException as exc:
+            raise SourceDown("unreachable", f"{source} could not be reached ({type(exc).__name__})") from None
+        if resp.status_code in (429, 502, 503, 504):
+            raise SourceDown("busy", f"{source} is at capacity (HTTP {resp.status_code})")
+        if resp.status_code != 200:
+            raise SourceDown("refused", f"{source} answered HTTP {resp.status_code}")
+        if len(body) > MAX_BYTES:
+            raise SourceDown("too_big", f"{source} answer is over {MAX_BYTES} bytes: narrow the radius")
+        try:
+            data = json.loads(body.decode("utf-8", "replace"))
+        except ValueError:
+            snippet = _clean(re.sub(r"<[^>]+>", " ", body[:600].decode("utf-8", "replace")), 100)
+            raise SourceDown("bad_answer", f"{source} did not answer with data (a busy or check page: {snippet!r})") from None
+        stamp = time.monotonic()
+        with _state_lock:
+            _cache[key] = (stamp + CACHE_TTL_S, (data, time.time()))
+        return data, time.time()
+    except SourceDown:
+        with _state_lock:
+            _cooldown[source] = time.monotonic() + COOLDOWN_S
+        raise
+    finally:
+        _busy[source].release()
+
+
+def _mhz(value: Any) -> float | None:
+    """Frequenza dei tag OSM: "145.65 MHz", "145650000" (Hz), "145650" (kHz) o "145.65" (MHz), nel range 1,8-1300 MHz."""
+    text = str(value or "").strip().lower().replace(",", ".")
+    m = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)\s*(mhz|khz|hz)?", text)
+    if not m:
+        return None
+    number, unit = float(m.group(1)), m.group(2)
+    if unit == "khz" or (unit is None and 1e3 <= number < 1e6):
+        number /= 1e3
+    elif unit == "hz" or (unit is None and number >= 1e6):
+        number /= 1e6
+    return round(number, 6) if 1.8 <= number <= 1300 else None
+
+
+def _digital_from_designator(value: Any) -> bool | None:
+    """Designatore di emissione ITU (es. 11K2F3E): il secondo carattere dopo il tipo dice se e' analogico (3, 8) o digitale (1, 2, 7)."""
+    text = str(value or "").strip().upper()
+    if text in ("FM", "AM"):
+        return False
+    m = re.fullmatch(r"[0-9]{1,3}[HKMG][0-9]{0,3}[A-Z]([0-9X])[A-Z]", text)
+    if not m:
+        return None
+    return {"3": False, "8": False, "1": True, "2": True, "7": True}.get(m.group(1))
+
+
+def _osm_query(lat: float, lng: float, radius_m: int) -> str:
+    around = f"(around:{radius_m},{lat},{lng})"
+    tags = [spec["tag"] for spec in KINDS.values()] + [REPEATER_TAG]
+    clauses = "".join(f'nwr{around}["{tag}"];' for tag in tags)
+    return f"[out:json][timeout:{OVERPASS_SERVER_S}];({clauses});out tags center {OSM_ELEMENT_CAP};"
+
+
+def _point(el: dict[str, Any]) -> tuple[float | None, float | None]:
+    center = el.get("center") or {}
+    lat, lon = el.get("lat", center.get("lat")), el.get("lon", center.get("lon"))
+    return (lat, lon) if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) else (None, None)
+
+
+def _osm_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    from services.telemetry import _haversine_km
+
+    data, got_at = _fetch_json("osm", OVERPASS_URL, {"data": _osm_query(lat, lng, int(radius_km * 1000))}, OVERPASS_CLIENT_S)
+    elements = [e for e in (data.get("elements") if isinstance(data, dict) else None) or [] if isinstance(e, dict)]
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    out: list[dict[str, Any]] = []
+    for el in elements:
+        tags = el.get("tags") or {}
+        elat, elng = _point(el)
+        dist = round(_haversine_km(lat, lng, elat, elng), 1) if elat is not None else None
+        url = f"https://www.openstreetmap.org/{el.get('type')}/{el.get('id')}"
+        operator = _clean(tags.get("operator") or tags.get("communication:operator"), 60)
+        repeater = tags.get(REPEATER_TAG)
+        if repeater not in (None, "", "no"):
+            freq = _mhz(tags.get(f"{REPEATER_TAG}:frequency_out"))
+            call = _clean(tags.get("communication:amateur_radio:callsign") or tags.get("name") or (repeater if repeater != "yes" else ""), 20)
+            design = _clean(tags.get(f"{REPEATER_TAG}:modulation"), 20)
+            out.append({
+                "id": f"osm:{el.get('type')}/{el.get('id')}", "name": f"amateur repeater {call}".strip(), "kind": "amateur_repeater",
+                "category": "amateur", **rete_fields(RETE_PUBLIC), "operator": operator or None, "frequency_mhz": freq,
+                "shift": _clean(tags.get(f"{REPEATER_TAG}:shift"), 20) or None, "modulation": design or None,
+                "ctcss": _clean(tags.get(f"{REPEATER_TAG}:ctcss"), 20) or None,
+                "digital": _digital_from_designator(design), "encrypted": None, "sites": 1, "distance_km": dist,
+                "lat": elat, "lng": elng, "source": "osm", "source_url": url, "works_now": None,
+            })
+            continue
+        for name, spec in KINDS.items():
+            if str(tags.get(spec["tag"], "")).lower() not in spec["yes"]:
+                continue
+            g = groups.get((name, operator))
+            if g is None:
+                g = groups[(name, operator)] = {
+                    "id": f"osm:{name}:{operator or 'unspecified'}", "name": spec["label"], "kind": name, "category": spec["category"],
+                    **rete_fields(spec["rete"]), "operator": operator or None, "system": spec.get("system"), "band": spec.get("band"),
+                    "digital": spec.get("digital"), "encrypted": spec.get("encrypted"), "facts_note": spec.get("facts_note"),
+                    "facts_source": spec.get("facts_source"), "sites": 0, "distance_km": None, "lat": None, "lng": None,
+                    "source": "osm", "source_url": url, "works_now": None,
+                }
+                out.append(g)
+            g["sites"] += 1
+            if dist is not None and (g["distance_km"] is None or dist < g["distance_km"]):
+                g.update(distance_km=dist, lat=elat, lng=elng, source_url=url)
+    meta = {"name": "osm", "ok": True, "provider": "OpenStreetMap via Overpass", "licence": "ODbL 1.0 (c) OpenStreetMap contributors",
+            "data_date": (data.get("osm3s") or {}).get("timestamp_osm_base") if isinstance(data, dict) else None,
+            "retrieved_at": datetime.fromtimestamp(got_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "elements": len(elements), "cut": len(elements) >= OSM_ELEMENT_CAP}
+    return out, meta
+
+
+def _place(lat: float, lng: float) -> tuple[list[str], str] | None:
+    """(nomi della citta' da chiedere a RadioID, paese in inglese) dal geocoder inverso di OpenStreetMap; None se non c'e' una citta'.
+    L'elenco di RadioID usa i nomi locali (Roma, non Rome): si chiedono il nome locale e quello inglese."""
+    params = {"lat": f"{lat:.4f}", "lon": f"{lng:.4f}", "format": "jsonv2", "zoom": 10, "addressdetails": 1, "namedetails": 1, "accept-language": "en"}
+    data, _ = _fetch_json("nominatim", NOMINATIM_URL, params, NOMINATIM_CLIENT_S)
+    if not isinstance(data, dict):
+        return None
+    addr = data.get("address") or {}
+    english = _clean(addr.get("city") or addr.get("town") or addr.get("village") or addr.get("municipality"), 60)
+    local = _clean((data.get("namedetails") or {}).get("name"), 60)
+    names = [n for n in dict.fromkeys([local, english]) if n]
+    return (names, _clean(addr.get("country"), 60)) if names else None
+
+
+def _radioid_networks(lat: float, lng: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    try:
+        place = _place(lat, lng)
+    except SourceDown as exc:
+        raise SourceDown(exc.reason, f"the city name for the point could not be read: {exc.note}") from None
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if place is None:
+        return [], {"name": "radioid", "ok": True, "skipped": "the point has no city name to ask the DMR repeater list with", "elements": 0, "retrieved_at": stamp}
+    cities, country = place
+    rows: dict[Any, dict[str, Any]] = {}
+    got_at = time.time()
+    for city in cities:
+        params = {"city": city, **({"country": country} if country else {})}
+        data, got_at = _fetch_json("radioid", RADIOID_URL, params, RADIOID_CLIENT_S)
+        for r in (data.get("results") if isinstance(data, dict) else None) or []:
+            if isinstance(r, dict):
+                rows.setdefault((r.get("identity_id"), r.get("callsign"), r.get("frequency")), r)
+    out = []
+    for r in rows.values():
+        out.append({
+            "id": f"radioid:{r.get('identity_id') or r.get('callsign')}:{r.get('frequency')}", "name": f"DMR repeater {_clean(r.get('callsign'), 20)}",
+            "kind": "dmr_repeater", "category": "amateur", **rete_fields(RETE_PUBLIC), "operator": None, "system": "DMR", "digital": True,
+            "encrypted": None, "frequency_mhz": _mhz(r.get("frequency")), "offset_mhz": _clean(r.get("offset"), 12) or None,
+            "color_code": r.get("color_code") if isinstance(r.get("color_code"), int) else None,
+            "network": _clean(r.get("ipsc_network"), 30) or None, "listing_status": _clean(r.get("status"), 20) or None,
+            "where": _clean(f"{r.get('city') or cities[0]}, {r.get('state') or ''}".strip(", "), 60), "sites": 1, "distance_km": None,
+            "lat": None, "lng": None, "source": "radioid", "source_url": "https://radioid.net/", "works_now": None,
+        })
+    meta = {"name": "radioid", "ok": True, "provider": "RadioID.net DMR repeater list", "licence": "not stated: the terms page was behind a browser check and was not read",
+            "data_date": None, "retrieved_at": datetime.fromtimestamp(got_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "queried_cities": cities, "elements": len(out), "note": "listed by city name: a repeater in a nearby town is not here"}
+    return out, meta
+
+
+def _run(name: str, fn, *args) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    try:
+        return fn(*args)
+    except SourceDown as exc:
+        return [], {"name": name, "ok": False, "reason": exc.reason, "note": exc.note}
+    except Exception as exc:  # una fonte che si rompe non deve far cadere il comando: errore dichiarato
+        return [], {"name": name, "ok": False, "reason": "error", "note": f"{name} failed ({type(exc).__name__})"}
+
+
+def _unknown(row: dict[str, Any], field: str) -> bool:
+    return row.get(field) is None
+
+
+def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, category: Any = None, digital: Any = None,
+                  encrypted: Any = None, limit: Any = None, offset: Any = None) -> dict[str, Any]:
+    """Le reti radio note in una zona, ciascuna con rete (pubblica/privata), categoria, digitale/analogica, cifrata solo se
+    la fonte lo dice, e la fonte. Una fonte che non risponde e' un errore nella lista `sources`, non una zona vuota."""
+    lat, lng = _center(lat, lng)
+    radius = _number("radius_km", radius_km, DEFAULT_RADIUS_KM, 1.0, MAX_RADIUS_KM)
+    limit = int(_number("limit", limit, DEFAULT_LIMIT, 1, MAX_LIMIT))
+    start = int(_number("offset", offset, 0, 0, 1e6))
+    want_rete, want_cat = _rete(rete), _category(category)
+    want_digital = _flag("digital", digital, {"digital": True, "digitale": True, "analog": False, "analogue": False, "analogico": False})
+    want_enc = _flag("encrypted", encrypted)
+    names = enabled_sources()
+    if not names:
+        raise RuntimeError(f"radio_networks_near is off ({SOURCES_ENV} is empty): ask the operator to turn a source on")
+
+    jobs = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        if "osm" in names:
+            jobs.append(pool.submit(_run, "osm", _osm_networks, lat, lng, radius))
+        if "radioid" in names:
+            jobs.append(pool.submit(_run, "radioid", _radioid_networks, lat, lng))
+        results = [j.result() for j in jobs]
+    rows = [row for part, _ in results for row in part]
+    sources = [meta for _, meta in results]
+    answered = [s for s in sources if s["ok"]]
+
+    def dist_key(row):
+        return (row["distance_km"] is None, row["distance_km"] or 0.0, row.get("frequency_mhz") or 0.0)
+
+    rows.sort(key=dist_key)
+    matched, unknown_excl = [], {"digital": 0, "encrypted": 0}
+    for row in rows:
+        if want_rete and row["rete"] != want_rete or want_cat and row["category"] != want_cat:
+            continue
+        if want_digital is not None:
+            if _unknown(row, "digital"):
+                unknown_excl["digital"] += 1
+                continue
+            if row["digital"] != want_digital:
+                continue
+        if want_enc is not None:
+            if _unknown(row, "encrypted"):
+                unknown_excl["encrypted"] += 1
+                continue
+            if row["encrypted"] != want_enc:
+                continue
+        matched.append({k: v for k, v in row.items() if v is not None or k in ("works_now", "encrypted", "digital")})
+    page = matched[start:start + limit]
+    out: dict[str, Any] = {
+        "center": [round(lat, 4), round(lng, 4)], "radius_km": radius, "networks": page, "count": len(matched), "shown": len(page),
+        "omitted": max(0, len(matched) - start - len(page)), "total_before_filters": len(rows), "sources": sources,
+        "complete": len(answered) == len(sources), "works_now_note": WORKS_NOW_NOTE, "not_covered": NOT_COVERED,
+    }
+    if out["omitted"]:
+        out["next_offset"] = start + len(page)
+    notes = []
+    failed = [s for s in sources if not s["ok"]]
+    if failed:
+        notes.append("INCOMPLETE: " + "; ".join(f"{s['name']} did not answer ({s['reason']}: {s['note']})" for s in failed)
+                     + ". An empty list here is NOT an empty zone: try again later")
+    if not answered:
+        out["status"] = "no_source_answered"
+    if out["omitted"]:
+        notes.append(f"{out['omitted']} more networks match and are not in this answer: ask again with offset={out['next_offset']} (limit up to {MAX_LIMIT}), or narrow with rete, category, digital or encrypted")
+    if start and not page and matched:
+        notes.append(f"offset {start} is past the last of the {len(matched)} matching networks: ask from offset=0")
+    for field, n in unknown_excl.items():
+        if n:
+            notes.append(f"{n} networks have no `{field}` information in their source and are left out of this filtered answer: ask without the `{field}` filter to see them")
+    if want_cat in NO_DATA_CATEGORIES:
+        notes.append(f"no source in this command lists category {want_cat}: see radio_band_plan for the public ones (cb, broadcast)")
+    if any(s.get("cut") for s in sources):
+        notes.append(f"the OpenStreetMap query was cut at {OSM_ELEMENT_CAP} elements: use a smaller radius_km to see the rest")
+    if answered and not matched and not failed and not want_rete and want_cat is None and want_digital is None and want_enc is None:
+        notes.append("no network in these sources for this zone (OpenStreetMap is mapped by volunteers and RadioID lists amateur repeaters only)")
+    if notes:
+        out["note"] = "; ".join(notes)
+    return out

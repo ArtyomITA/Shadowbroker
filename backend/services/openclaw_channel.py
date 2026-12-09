@@ -73,6 +73,7 @@ READ_COMMANDS = frozenset({
     "radio_receivers_near",
     "radio_band_plan",
     "radio_smeter",
+    "radio_networks_near",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1578,6 +1579,23 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # spento (RADIO_SMETER_ENABLED=0), pausa fra letture, un'altra lettura in corso, piano rotto
+            return {"ok": False, "detail": str(exc)}
+        return {"ok": True, "data": result}
+
+    if cmd == "radio_networks_near":
+        from services.radio_networks import networks_near
+        lat = args.get("lat")
+        lng = args.get("lng")
+        if lat is None or lng is None:
+            return {"ok": False, "detail": "lat and lng required"}
+        try:
+            result = networks_near(
+                lat, lng, radius_km=args.get("radius_km"), rete=args.get("rete"), category=args.get("category"),
+                digital=args.get("digital"), encrypted=args.get("encrypted"), limit=args.get("limit"), offset=args.get("offset"),
+            )
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except RuntimeError as exc:  # spento (RADIO_NETWORKS_SOURCES vuoto)
             return {"ok": False, "detail": str(exc)}
         return {"ok": True, "data": result}
 

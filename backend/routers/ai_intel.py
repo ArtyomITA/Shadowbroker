@@ -1964,7 +1964,7 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "radio_receivers_near",
                 "type": "read",
-                "description": "Public KiwiSDR receivers (volunteer web radios, listen only) nearest to a point, by distance in km, with free slots, covered band, antenna and web address. Reads the public receiver list only: it does not connect to any receiver. Police, emergency and rescue radio is out of scope.",
+                "description": "Public KiwiSDR receivers (volunteer web radios, listen only) nearest to a point, by distance in km, with free slots, covered band, antenna and web address. Reads the public receiver list only: it does not connect to any receiver. For the radio networks of a zone (police, rescue, railways, repeaters) see radio_networks_near.",
                 "parameters": {
                     "lat": {"type": "float", "required": True, "description": "Center latitude"},
                     "lng": {"type": "float", "required": True, "description": "Center longitude"},
@@ -1997,6 +1997,23 @@ async def agent_tool_manifest(request: Request):
                     "mode": {"type": "string", "required": False, "description": "am, amn, sam, usb, lsb, cw, cwn or nbfm (default: the mode the plan gives for that frequency)"},
                 },
                 "returns": "{measured: true, dbm, s (e.g. \"S5\" or \"S9+10 dB\"), dbm_peak, dbm_floor, frames, seconds, receiver, url, freq_khz, mode, plan: [{id, name, category}], in_plan, rete (pubblica|privata|non classificata), rete_note? (privata and non classificata: the user is responsible for listening), note} or {measured: false, reason (too_busy, unreachable, timeout, closed, down, refused, redirect, handshake_failed, above_kiwisdr_range), note, rete...} when nothing can be read: pick another receiver from radio_receivers_near; above_kiwisdr_range means a VHF/UHF receiver is needed",
+            },
+            {
+                "name": "radio_networks_near",
+                "type": "read",
+                "description": "Radio networks known around a point (listen only: it only reads open sources, nothing is transmitted, no receiver is contacted): public-safety sites (BOS police/fire/rescue, emergency-service antennas), GSM-R railways, aeronautical and business-radio sites from OpenStreetMap, plus DMR amateur repeaters from RadioID. Each network has category, `rete` (pubblica, privata with the user's-responsibility note, non classificata), digital true/false/unknown, encrypted only when the source says so, the frequency band only where a cited page gives it, and its source with the data date. Filters: rete, category (police, fire, health, civil_protection, railways, airports, companies, amateur...), digital, encrypted. A source that does not answer is listed in `sources` with the reason and `complete` is false: an empty list then does NOT mean an empty zone. National licence registers (FCC, Ofcom, ISED) and scanner feeds are not covered (`not_covered` says so). `works_now` is always null: a live check exists only below 30 MHz with radio_smeter.",
+                "parameters": {
+                    "lat": {"type": "float", "required": True, "description": "Center latitude"},
+                    "lng": {"type": "float", "required": True, "description": "Center longitude"},
+                    "radius_km": {"type": "float", "required": False, "description": "Search radius in km (default 15, max 50; DMR repeaters are listed by the city of the point, not by radius)"},
+                    "rete": {"type": "string", "required": False, "description": "pubblica, privata or non classificata"},
+                    "category": {"type": "string", "required": False, "description": "public_safety, railways, airports, companies, amateur (also police, fire, health, civil_protection, gsm_r, repeater...); ports, utilities, transport, security, cb, broadcast have no source here and the note says so"},
+                    "digital": {"type": "boolean", "required": False, "description": "true for digital (TETRA, GSM-R, DMR), false for analog; networks whose source does not say are left out and counted in the note"},
+                    "encrypted": {"type": "boolean", "required": False, "description": "true or false, only for networks whose source says so; the others are left out and counted in the note"},
+                    "limit": {"type": "int", "required": False, "description": "Networks per answer, 1 to 50 (default 20)"},
+                    "offset": {"type": "int", "required": False, "description": "Skip this many matching networks (use `next_offset` from the previous answer)"},
+                },
+                "returns": "{center, radius_km, networks: [{id, name, kind, category, rete, rete_note?, operator?, system?, band?, frequency_mhz?, digital, encrypted, sites, distance_km?, lat?, lng?, source, source_url, works_now (null), facts_source?, facts_note?}], count, shown, omitted, next_offset?, total_before_filters, sources: [{name, ok, provider, licence, data_date, retrieved_at} or {name, ok: false, reason (timeout, busy, unreachable, refused, bad_answer, too_big, cooling_down, no_place, error), note}], complete (false when a source did not answer), works_now_note, not_covered, note? (what is left out and why)}",
             },
             {
                 "name": "brief_area",
@@ -2957,6 +2974,10 @@ async def api_capabilities(request: Request):
                 "radio_smeter": {
                     "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (0-30 MHz; any frequency, the plan only classifies it)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},
                     "description": "S-meter of a frequency heard by one public KiwiSDR receiver (about 2 s, listen only, one at a time with pauses); the answer says `rete`.",
+                },
+                "radio_networks_near": {
+                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 15, max 50)", "rete": "str (pubblica|privata|non classificata, optional)", "category": "str (public_safety|railways|airports|companies|amateur, or police|fire|health..., optional)", "digital": "bool (optional)", "encrypted": "bool (optional)", "limit": "int (1-50, default 20)", "offset": "int (default 0)"},
+                    "description": "Radio networks known in a zone (BOS, GSM-R, emergency sites, DMR/amateur repeaters) from OpenStreetMap and RadioID, with `rete`, digital/encrypted when the source says, source and data date; a source that does not answer is an error in `sources`, not an empty zone; reads open sources only, nothing transmitted.",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},

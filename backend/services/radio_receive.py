@@ -1,8 +1,8 @@
 """Radio, tappa 1: solo ricezione. Ricevitori KiwiSDR pubblici vicino a un punto.
 
 Legge l'elenco pubblico dei ricevitori (livello "kiwisdr", oppure la lista in cache di kiwisdr_fetcher quando
-il livello e' spento). Qui non ci si collega a nessun ricevitore: si legge solo l'elenco. Gli scanner (OpenMHz,
-cioe' polizia e soccorsi) restano fuori dal perimetro della radio.
+il livello e' spento). Qui non ci si collega a nessun ricevitore: si legge solo l'elenco. Le reti radio di una zona
+(polizia, soccorso, ferrovie, ripetitori) sono in radio_networks; le frequenze note in radio_band_plan.
 """
 
 from __future__ import annotations
