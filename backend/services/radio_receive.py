@@ -98,7 +98,7 @@ def receivers_near(
         return out
 
     inside = [row for row in ranked if row[0] <= radius]
-    full = off_band = 0
+    full = off_band = undeclared = 0
     matched: list[tuple[float, dict[str, Any]]] = []
     for distance, node in inside:
         free = _free_slots(node)
@@ -109,6 +109,8 @@ def receivers_near(
         if freq is not None and band and not band[0] <= freq <= band[1]:
             off_band += 1
             continue
+        if freq is not None and not band:
+            undeclared += 1  # l'elenco non dichiara la banda: resta in lista, ma lo diciamo
         matched.append((distance, node))
 
     for distance, node in matched[:limit]:
@@ -129,6 +131,11 @@ def receivers_near(
             }
         )
     out.update(count=len(out["receivers"]), matched=len(matched), in_radius=len(inside), free_slots_note=FREE_SLOTS_NOTE)
+    if undeclared:
+        out["band_note"] = (
+            f"{undeclared} of the {len(matched)} matched receivers do not declare their band (band_khz null): "
+            f"kept in the list, but they may not cover {freq:g} kHz"
+        )
     if not inside:
         distance, node = ranked[0]
         out["note"] = (

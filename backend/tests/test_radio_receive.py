@@ -104,6 +104,25 @@ def test_frequency_filter_uses_the_band_in_khz(directory):
     )
 
 
+def test_receivers_without_a_declared_band_are_kept_and_said(directory):
+    directory([node("dichiara", 41.9, 12.5), node("muto", 41.95, 12.5, bands=""), node("storto", 41.96, 12.5, bands="boh")])
+    out = rr.receivers_near(*ROME, freq_khz=7100)
+    assert names(out) == ["dichiara", "muto", "storto"] and out["matched"] == 3
+    assert out["band_note"] == (
+        "2 of the 3 matched receivers do not declare their band (band_khz null): kept in the list, but they may not cover 7100 kHz"
+    )
+    assert [r["band_khz"] for r in out["receivers"]] == [[0.0, 30000.0], None, None]
+    assert "band_note" not in rr.receivers_near(*ROME)  # senza frequenza non c'e' niente da dire
+    directory([node("dichiara", 41.9, 12.5), node("alta", 41.95, 12.5, bands="10000000-30000000")])
+    assert "band_note" not in rr.receivers_near(*ROME, freq_khz=14200)  # tutti dichiarano: nessuna nota
+    assert "band_note" not in rr.receivers_near(*ROME, freq_khz=7100)  # "alta" e' fuori banda, non "senza banda"
+    # uno solo senza banda, e un terzo ricevitore pieno che non conta fra quelli in lista
+    directory([node("dichiara", 41.9, 12.5), node("muto", 41.95, 12.5, bands=""), node("pieno", 41.96, 12.5, users=4, users_max=4)])
+    out = rr.receivers_near(*ROME, freq_khz=7100)
+    assert out["in_radius"] == 3 and out["matched"] == 2
+    assert out["band_note"].startswith("1 of the 2 matched receivers do not declare their band")
+
+
 def test_limit_cuts_the_list_but_not_the_counts(directory):
     directory([node(f"n{i}", 41.9 + i / 100, 12.5) for i in range(8)])
     out = rr.receivers_near(*ROME, limit=3)

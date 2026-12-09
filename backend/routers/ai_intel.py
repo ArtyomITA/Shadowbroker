@@ -1973,7 +1973,7 @@ async def agent_tool_manifest(request: Request):
                     "min_free_slots": {"type": "integer", "required": False, "description": "Only receivers with at least this many free listening slots (default 1; 0 lists full ones too)"},
                     "freq_khz": {"type": "float", "required": False, "description": "Only receivers whose band covers this frequency in kHz (e.g. 7100 for the 40 m amateur band)"},
                 },
-                "returns": "{center, radius_km, receivers: [{name, distance_km, free_slots, users, users_max, band_khz: [low, high], antenna, location, url, lat, lng}], count, matched, in_radius, free_slots_note, note?}",
+                "returns": "{center, radius_km, receivers: [{name, distance_km, free_slots, users, users_max, band_khz: [low, high], antenna, location, url, lat, lng}], count, matched, in_radius, free_slots_note, note?, band_note? (with freq_khz: receivers whose band the directory does not declare are kept and counted here)}",
             },
             {
                 "name": "radio_band_plan",
