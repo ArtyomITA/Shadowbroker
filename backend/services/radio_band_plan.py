@@ -1,8 +1,9 @@
-"""Radio, tappa 1: piano delle frequenze PUBBLICHE da ascoltare (solo ricezione).
+"""Radio, tappa 1: piano delle frequenze da ascoltare (solo ricezione).
 
 Il piano e' un file di dati (data/radio_band_plan.json) con una fonte per voce: radiodiffusione, radioamatori,
-radiofari, segnali orari, meteo aeronautico (VOLMET) e meteo marittimo (NAVTEX). Polizia, soccorsi ed emergenze
-non ci sono e non si possono chiedere: il comando rifiuta quelle categorie e le frequenze di soccorso note.
+radiofari, segnali orari, meteo aeronautico (VOLMET) e marittimo (NAVTEX), frequenze internazionali di soccorso e
+di ricerca e salvataggio. Ogni voce dice se la rete e' pubblica o privata (campo `rete`). Nessuna categoria e'
+rifiutata: ascoltare si puo', trasmettere mai (questo codice non sa trasmettere).
 """
 
 from __future__ import annotations
@@ -14,40 +15,66 @@ from pathlib import Path
 from typing import Any
 
 PLAN_PATH = Path(__file__).resolve().parent.parent / "data" / "radio_band_plan.json"
-CATEGORIES = ("broadcast", "amateur", "beacon", "time_signal", "aero_weather", "maritime_weather")
+CATEGORIES = (
+    "broadcast", "amateur", "beacon", "time_signal", "aero_weather", "maritime_weather", "distress", "emergency_services",
+)
 FREQ_TOLERANCE_KHZ = 0.5  # una frequenza "coincide" con un canale della lista entro mezzo kHz
+KIWISDR_MAX_KHZ = 30000.0  # un KiwiSDR riceve 0-30 MHz: sopra serve un ricevitore VHF/UHF
+RECEIVER_NOTE = "not receivable by a KiwiSDR (0-30 MHz): a VHF/UHF receiver is needed"
 
-REFUSAL = (
-    "police, fire, ambulance, rescue, distress and other emergency services are out of scope: "
-    "this plan lists public bands only"
+# `rete`: pubblica (radiodiffusione e servizi aperti a chiunque) o privata (rete di servizio con utenti autorizzati:
+# soccorso, emergenza, polizia, aziende...). Una voce senza `rete` valida e una frequenza fuori dal piano sono
+# "non classificata": mai fatte passare per pubbliche senza dirlo.
+RETE_PUBLIC, RETE_PRIVATE, RETE_UNKNOWN = "pubblica", "privata", "non classificata"
+RETE_NOTES = {
+    RETE_PRIVATE: "rete privata di servizio: l'ascolto e' a responsabilita' dell'utente",
+    RETE_UNKNOWN: "rete non classificata: il piano non dice se e' pubblica o privata, l'ascolto e' a responsabilita' dell'utente",
+}
+_RETE_ORDER = (RETE_PUBLIC, RETE_UNKNOWN, RETE_PRIVATE)  # dal meno al piu' delicato: un insieme prende il piu' delicato
+
+# Parole che la gente usa per le reti di servizio -> categorie del piano. Il secondo valore dice se e' una rete
+# nazionale (polizia, pompieri, ambulanze): il piano non ne ha, solo le frequenze internazionali con fonte.
+_ALIASES: dict[str, tuple[tuple[str, ...], bool]] = {
+    **{k: (("emergency_services",), True) for k in (
+        "police", "polizia", "carabinieri", "fire", "firefighters", "vigili", "vigili_del_fuoco", "ambulance",
+        "ambulanza", "ems", "paramedics", "911", "112", "113", "115", "118")},
+    **{k: (("distress", "emergency_services"), False) for k in (
+        "emergency", "emergenza", "rescue", "soccorso", "sar", "search_and_rescue")},
+    **{k: (("distress",), False) for k in ("mayday", "distress_frequency", "soccorso_in_mare")},
+}
+NATIONAL_NOTE = (
+    "police, fire and ambulance networks are national and licensed per area: this plan lists only the international "
+    "distress and search-and-rescue frequencies that have a verified source"
 )
-# Argomenti rifiutati (parole intere, minuscole); "sar" e "fire" non sono prefissi, per non prendere altro.
-_REFUSED_TOPIC = re.compile(
-    r"\b(?:police|polizia|carabinier\w*|emergenc\w*|emergenz\w*|rescue|soccors\w*|distress|mayday|sar|fire|"
-    r"firefighter\w*|vigili|ambulan\w*|ems|paramedic\w*|911|112|113|115|118|scanner\w*|openmhz)\b"
-)
-# Frequenze di soccorso note (kHz, mezza larghezza): ITU RR App.15 e GMDSS. Si rifiutano anche se chieste da sole.
-_DISTRESS_KHZ = (
-    (500.0, 1.0), (2182.0, 1.0), (2187.5, 1.0), (3023.0, 1.0), (4125.0, 1.0), (4207.5, 1.0), (5680.0, 1.0),
-    (6215.0, 1.0), (6312.0, 1.0), (8291.0, 1.0), (8414.5, 1.0), (12290.0, 1.0), (12577.0, 1.0), (16420.0, 1.0),
-    (16804.5, 1.0), (121500.0, 25.0), (156525.0, 25.0), (156800.0, 25.0), (243000.0, 25.0), (406050.0, 50.0),
-)
 
 
-class Refused(ValueError):
-    """Richiesta fuori perimetro: polizia, soccorsi, emergenza."""
+def rete_fields(rete: str) -> dict[str, str]:
+    """`rete` e, se la rete non e' pubblica, la nota che l'accompagna."""
+    out = {"rete": rete}
+    if rete in RETE_NOTES:
+        out["rete_note"] = RETE_NOTES[rete]
+    return out
 
 
-def refused_topic(text: Any) -> bool:
-    return isinstance(text, str) and bool(_REFUSED_TOPIC.search(text.lower()))
+def rete_of(entry: dict[str, Any]) -> str:
+    value = entry.get("rete")
+    return value if value in (RETE_PUBLIC, RETE_PRIVATE) else RETE_UNKNOWN
 
 
-def refused_freq(khz: float) -> str | None:
-    """Il motivo, se `khz` e' una frequenza di soccorso nota; altrimenti None."""
-    for centre, half in _DISTRESS_KHZ:
-        if abs(khz - centre) <= half:
-            return f"{khz:g} kHz is a distress frequency: {REFUSAL}"
-    return None
+def combined_rete(entries: list[dict[str, Any]]) -> str:
+    """La rete di una frequenza coperta da piu' voci: la piu' delicata; nessuna voce = non classificata."""
+    if not entries:
+        return RETE_UNKNOWN
+    return max((rete_of(e) for e in entries), key=_RETE_ORDER.index)
+
+
+def kiwisdr_receivable(entry: dict[str, Any]) -> bool:
+    low_high = entry.get("range_khz")
+    if isinstance(low_high, list) and len(low_high) == 2:
+        top = low_high[1]
+    else:
+        top = max(entry.get("freqs_khz") or [0])
+    return top <= KIWISDR_MAX_KHZ
 
 
 def load_plan() -> list[dict[str, Any]]:
@@ -69,6 +96,16 @@ def covers(entry: dict[str, Any], khz: float) -> bool:
     return any(abs(khz - f) <= FREQ_TOLERANCE_KHZ for f in entry.get("freqs_khz") or [])
 
 
+def _describe(entry: dict[str, Any]) -> dict[str, Any]:
+    """La voce com'e' nel file, piu' `rete` (e la nota) e se un KiwiSDR la puo' ricevere."""
+    out = dict(entry)
+    out.update(rete_fields(rete_of(entry)))
+    out["kiwisdr"] = kiwisdr_receivable(entry)
+    if not out["kiwisdr"]:
+        out["receiver_note"] = RECEIVER_NOTE
+    return out
+
+
 def _freq(value: Any) -> float | None:
     if value is None or value == "":
         return None
@@ -83,39 +120,47 @@ def _freq(value: Any) -> float | None:
     return khz
 
 
-def _category(value: Any) -> str | None:
+def _category(value: Any) -> tuple[tuple[str, ...] | None, bool]:
+    """(categorie volute, e' una rete nazionale che il piano non ha); None = tutte."""
     if value is None or value == "":
-        return None
+        return None, False
     if not isinstance(value, str):
         raise ValueError("category must be text")
-    if refused_topic(value):
-        raise Refused(REFUSAL)
     key = re.sub(r"[\s-]+", "_", value.strip().lower())
-    if key not in CATEGORIES:
-        raise ValueError(f"unknown category {value.strip()[:40]!r}; valid: {', '.join(CATEGORIES)}")
-    return key
+    if key in CATEGORIES:
+        return (key,), False
+    if key in _ALIASES:
+        return _ALIASES[key]
+    raise ValueError(f"unknown category {value.strip()[:40]!r}; valid: {', '.join(CATEGORIES)}")
 
 
 def band_plan(category: Any = None, freq_khz: Any = None) -> dict[str, Any]:
-    """Le frequenze pubbliche del piano, per categoria e/o per frequenza (kHz)."""
-    wanted = _category(category)
+    """Le frequenze del piano, per categoria e/o per frequenza (kHz); ogni voce dice se la rete e' pubblica o privata."""
+    wanted, national = _category(category)
     khz = _freq(freq_khz)
-    if khz is not None:
-        why = refused_freq(khz)
-        if why:
-            raise Refused(why)
     plan = load_plan()
-    entries = [e for e in plan if (wanted is None or e.get("category") == wanted) and (khz is None or covers(e, khz))]
+    entries = [
+        _describe(e)
+        for e in plan
+        if (wanted is None or e.get("category") in wanted) and (khz is None or covers(e, khz))
+    ]
     out: dict[str, Any] = {
         "entries": entries,
         "count": len(entries),
         "total": len(plan),
         "categories": list(CATEGORIES),
-        "note": "public bands only; frequencies come from the cited public listings, stations change schedules",
+        "note": (
+            "frequencies come from the cited public listings, stations change schedules; `rete` says whether the "
+            "network is public or private; listening only, this tool never transmits"
+        ),
     }
+    if national:
+        out["note"] += "; " + NATIONAL_NOTE
     if not entries:
+        out["not_in_plan"] = True
         out["note"] = (
-            "no entry in the plan covers that: the plan lists public bands only, "
+            "no entry in the plan covers that: the plan lists known frequencies, it is not a limit "
+            "(radio_smeter reads any frequency a receiver covers; off the plan its `rete` is 'non classificata'); "
             f"categories: {', '.join(CATEGORIES)}"
-        )
+        ) + ("; " + NATIONAL_NOTE if national else "")
     return out

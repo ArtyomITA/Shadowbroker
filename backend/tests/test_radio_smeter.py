@@ -11,10 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from services import radio_band_plan as bp
 from services import radio_smeter as sm
-from services.radio_band_plan import Refused
 
 REAL_RESOLVE = sm.resolve_public  # prima che i test lo sostituiscano
+PRIVATE_NOTE = "rete privata di servizio: l'ascolto e' a responsabilita' dell'utente"  # le parole esatte di Adrian
 
 
 def snd(dbm, seq=0, size=8):
@@ -126,6 +127,15 @@ def test_read_level_happy_path_and_what_is_sent():
     assert "SET mod=lsb low_cut=-2700 high_cut=-300 freq=7100.000" in ws.sent
     assert "SET compression=0" in ws.sent and "SET squelch=0 max=0" in ws.sent
     assert any(s.startswith("SET agc=1 ") for s in ws.sent)
+
+
+def test_only_listening_commands_are_ever_sent():
+    # solo ricezione: tutto quello che parte verso il ricevitore e' autenticazione, identificazione e impostazioni di ascolto
+    ws = FakeWS(good_script(-80.0))
+    sm.read_level(ws, 2182.0, "usb", clock=Clock())
+    allowed = ("SET auth ", "SET ident_user=", "SET AR ", "SET mod=", "SET compression=", "SET squelch=", "SET agc=", "SET keepalive")
+    assert ws.sent and all(s.startswith(allowed) for s in ws.sent), ws.sent
+    assert not any(isinstance(s, (bytes, bytearray)) for s in ws.sent)  # nessun pacchetto binario (audio) in uscita
 
 
 def test_tuning_waits_for_the_receiver_to_say_sample_rate():
@@ -482,18 +492,92 @@ def test_frequency_must_be_positive_and_finite_says_so(env, bad):
     assert env.opened == []
 
 
-@pytest.mark.parametrize("khz", [13000, 100, 40000, 1700, 10100.7])
-def test_frequency_outside_the_public_plan_is_refused_with_the_way_out(env, khz):
-    with pytest.raises(ValueError, match="radio_band_plan") as raised:
-        sm.smeter("Roma 1", khz)
-    assert not isinstance(raised.value, Refused) and env.opened == []
+@pytest.mark.parametrize("khz", [13000, 100, 1700, 10100.7, 30000])
+def test_a_frequency_off_the_plan_is_read_and_is_not_classified(env, khz):
+    out = sm.smeter("Roma 1", khz)
+    assert out["measured"] is True and len(env.opened) == 1
+    assert out["rete"] == "non classificata" and out["rete_note"] == bp.RETE_NOTES["non classificata"]
+    assert out["in_plan"] is False and out["plan"] == [] and out["mode"] == "am"
 
 
-@pytest.mark.parametrize("khz", [500, 2182, 2182.5, 4125, 8291, 12290, 121500, 156800, 243000, 406050, "2182"])
-def test_distress_frequencies_are_refused_before_anything_else(env, khz):
-    with pytest.raises(Refused):
-        sm.smeter("http://nowhere.example.org:1", khz)  # nemmeno il ricevitore viene guardato
+@pytest.mark.parametrize(
+    "khz, entry, mode",
+    [(500, "distress_mf_500", "cw"), (2182, "distress_hf_voice", "usb"), (2182.5, "distress_hf_voice", "usb"),
+     ("2182", "distress_hf_voice", "usb"), (4125, "distress_hf_voice", "usb"), (8291, "distress_hf_voice", "usb"),
+     (12290, "distress_hf_voice", "usb"), (2187.5, "distress_hf_dsc", "usb"), (8414.5, "distress_hf_dsc", "usb"),
+     (6268, "distress_hf_nbdp", "usb"), (3023, "sar_hf_aero", "am"), (5680, "sar_hf_aero", "am")],
+)
+def test_distress_and_rescue_frequencies_can_be_listened_to(env, khz, entry, mode):
+    out = sm.smeter("Roma 1", khz)
+    assert out["measured"] is True and len(env.opened) == 1
+    assert [p["id"] for p in out["plan"]] == [entry] and out["in_plan"] is True and out["mode"] == mode
+    assert out["rete"] == "privata" and out["rete_note"] == PRIVATE_NOTE
+
+
+def test_public_network_has_no_note(env):
+    out = sm.smeter("Roma 1", 10000)
+    assert out["rete"] == "pubblica" and "rete_note" not in out
+    assert [p["id"] for p in out["plan"]] == ["wwv_time"] and out["in_plan"] is True
+
+
+def test_failures_carry_the_rete_as_well(env):
+    env.error = OSError("no route")
+    out = sm.smeter("Roma 1", 2182)
+    assert out["measured"] is False and out["reason"] == "unreachable"
+    assert out["rete"] == "privata" and out["rete_note"] == PRIVATE_NOTE and out["freq_khz"] == 2182.0
+    env.clock.t += 500
+    env.error = None
+    env.script = [msg("too_busy=4")]
+    busy = sm.smeter("Napoli", 10000)
+    assert busy["reason"] == "too_busy" and busy["rete"] == "pubblica" and "rete_note" not in busy
+
+
+BASE_ENTRY = {"id": "x", "category": "beacon", "freqs_khz": [10000], "mode": "am", "name": "n", "what": "w", "source": "https://x"}
+
+
+@pytest.mark.parametrize("rete", [None, "pubblico", "private", "", 7, ["pubblica"]])
+def test_an_entry_without_a_valid_rete_is_unclassified_never_public(env, monkeypatch, rete):
+    entry = {**BASE_ENTRY} if rete is None else {**BASE_ENTRY, "rete": rete}
+    monkeypatch.setattr(sm, "load_plan", lambda: [entry])
+    out = sm.smeter("Roma 1", 10000)
+    assert out["measured"] is True and out["in_plan"] is True
+    assert out["rete"] == "non classificata" and out["rete_note"] == bp.RETE_NOTES["non classificata"]
+
+
+@pytest.mark.parametrize(
+    "retes, expected",
+    [(("pubblica", "privata"), "privata"), (("privata", "pubblica"), "privata"), (("pubblica", None), "non classificata"),
+     (("pubblica", "pubblica"), "pubblica"), ((None, "privata"), "privata")],
+)
+def test_overlapping_entries_take_the_most_delicate_rete(env, monkeypatch, retes, expected):
+    entries = [{**BASE_ENTRY, "id": f"e{i}", **({"rete": r} if r else {})} for i, r in enumerate(retes)]
+    monkeypatch.setattr(sm, "load_plan", lambda: entries)
+    out = sm.smeter("Roma 1", 10000)
+    assert out["rete"] == expected and [p["id"] for p in out["plan"]] == ["e0", "e1"]
+    assert ("rete_note" in out) == (expected != "pubblica")
+
+
+@pytest.mark.parametrize(
+    "khz, rete",
+    [(121500, "privata"), (156800, "privata"), (156525, "privata"), (243000, "privata"), (406050, "privata"),
+     ("156800", "privata"), (40000, "non classificata"), (30000.5, "non classificata")],
+)
+def test_above_30_mhz_a_kiwisdr_cannot_receive_and_nothing_is_read(env, khz, rete):
+    out = sm.smeter("http://nowhere.example.org:1", khz)  # il ricevitore non viene nemmeno cercato
+    assert out["measured"] is False and out["reason"] == "above_kiwisdr_range" and out["rete"] == rete
+    assert "not receivable by a KiwiSDR (0-30 MHz)" in out["note"] and "VHF/UHF receiver is needed" in out["note"]
+    assert out["receiver"] is None and out["freq_khz"] == float(khz) and "dbm" not in out
     assert env.opened == []
+    assert sm._state["last_end"] is None and not sm._state["starts"] and not sm._state["by_receiver"]  # nessuna pausa consumata
+    assert sm.smeter("Roma 1", 10000)["measured"] is True  # subito dopo una lettura vera si puo' fare
+
+
+def test_above_30_mhz_still_rejects_a_bad_mode_and_a_switched_off_command(env, monkeypatch):
+    with pytest.raises(ValueError, match="unknown mode"):
+        sm.smeter("Roma 1", 156800, "fm")
+    monkeypatch.setenv("RADIO_SMETER_ENABLED", "0")
+    with pytest.raises(RuntimeError, match="switched off"):
+        sm.smeter("Roma 1", 156800)
 
 
 def test_receiver_that_does_not_cover_the_frequency_is_refused(env):
@@ -685,18 +769,25 @@ def test_channel_command(env, monkeypatch):
     again = _dispatch_command("radio_smeter", {"receiver": "Roma 1", "freq_khz": 10000})
     assert again["ok"] is False and "paused" in again["detail"] and "retry in" in again["detail"]
 
+    assert ok["data"]["rete"] == "pubblica" and "rete_note" not in ok["data"]
+
+    # soccorso: si ascolta, con la nota; sopra i 30 MHz un KiwiSDR non riceve e lo dice (dato, non rifiuto)
     sm.reset_limits()
     env.opened.clear()
-    for args in ({"receiver": "Roma 1", "freq_khz": 2182}, {"receiver": "Roma 1", "freq_khz": "121500"}):
-        refused = _dispatch_command("radio_smeter", args)
-        assert refused["ok"] is False and refused["detail"].startswith("refused: "), args
-    assert env.opened == []  # nessuna connessione per una frequenza di soccorso
+    distress = _dispatch_command("radio_smeter", {"receiver": "Roma 1", "freq_khz": 2182})
+    assert distress["ok"] is True and distress["data"]["measured"] is True
+    assert distress["data"]["rete"] == "privata" and distress["data"]["rete_note"] == PRIVATE_NOTE
+    assert len(env.opened) == 1
+    vhf = _dispatch_command("radio_smeter", {"receiver": "Roma 1", "freq_khz": "121500"})
+    assert vhf["ok"] is True and vhf["data"]["measured"] is False and vhf["data"]["reason"] == "above_kiwisdr_range"
+    assert vhf["data"]["rete"] == "privata" and len(env.opened) == 1
+    sm.reset_limits()
+    env.opened.clear()
 
     cases = [
         ({"receiver": "Roma 1"}, "bad arguments: freq_khz is required"),
         ({"freq_khz": 10000}, "bad arguments: receiver must be the url"),
         ({"receiver": "http://nowhere.example.org:8073", "freq_khz": 10000}, "bad arguments: receiver not found"),
-        ({"receiver": "Roma 1", "freq_khz": 13000}, "bad arguments: 13000 kHz is not in the public band plan"),
         ({"receiver": "Roma 1", "freq_khz": 10000, "mode": "fm"}, "bad arguments: unknown mode"),
         ({"receiver": "Roma 1", "freq_khz": "tanto"}, "bad arguments: freq_khz must be a number"),
     ]
@@ -722,7 +813,11 @@ def test_manifest_lists_radio_smeter():
     text = (Path(__file__).resolve().parents[1] / "routers" / "ai_intel.py").read_text(encoding="utf-8")
     assert len(re.findall(r'"name": "radio_smeter"', text)) == 1  # voce lunga del manifesto
     assert len(re.findall(r'"radio_smeter": \{', text)) == 1  # voce corta del catalogo comandi
-    assert "Police, rescue and emergency radio is refused" in text[text.index('"name": "radio_smeter"'):][:1500]
+    entry = text[text.index('"name": "radio_smeter"'):][:3000]
+    assert "refused" not in entry.split('"returns"')[0].lower()  # nessun rifiuto di categorie nella descrizione
+    assert "rete (pubblica|privata|non classificata)" in entry and "rete_note?" in entry
+    assert "handshake_failed, above_kiwisdr_range)" in entry  # fra i motivi di un fallimento
+    assert "above_kiwisdr_range means a VHF/UHF receiver is needed" in entry
 
 
 # ------------------------------------------------------------------ websocket vero, contro un finto ricevitore locale

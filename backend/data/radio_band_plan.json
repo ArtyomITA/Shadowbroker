@@ -1,11 +1,12 @@
 {
-  "version": 1,
-  "checked": "2026-12-08",
-  "note": "Public bands only: broadcast, amateur, beacons, time signals, aviation and maritime weather. Frequencies come from the cited public listings; stations change schedules and some go off air.",
+  "version": 2,
+  "checked": "2026-12-09",
+  "note": "Known frequencies with a cited source: broadcast, amateur, beacons, time signals, aviation and maritime weather, international distress and search-and-rescue. `rete` says whether the network is public or private. Listening only. Stations change schedules and some go off air; the plan is not a limit, it lists what has a verified source.",
   "entries": [
     {
       "id": "lw_broadcast",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Longwave broadcast (ITU Region 1)",
       "range_khz": [
         148.5,
@@ -18,6 +19,7 @@
     {
       "id": "mw_broadcast",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Mediumwave broadcast (ITU Region 1)",
       "range_khz": [
         526.5,
@@ -30,6 +32,7 @@
     {
       "id": "sw_49m",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Shortwave broadcast 49 m",
       "range_khz": [
         5900,
@@ -42,6 +45,7 @@
     {
       "id": "sw_41m",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Shortwave broadcast 41 m",
       "range_khz": [
         7200,
@@ -54,6 +58,7 @@
     {
       "id": "sw_31m",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Shortwave broadcast 31 m",
       "range_khz": [
         9400,
@@ -66,6 +71,7 @@
     {
       "id": "sw_25m",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Shortwave broadcast 25 m",
       "range_khz": [
         11600,
@@ -78,6 +84,7 @@
     {
       "id": "sw_19m",
       "category": "broadcast",
+      "rete": "pubblica",
       "name": "Shortwave broadcast 19 m",
       "range_khz": [
         15100,
@@ -90,6 +97,7 @@
     {
       "id": "ham_80m",
       "category": "amateur",
+      "rete": "pubblica",
       "name": "Amateur 80 m (IARU Region 1)",
       "range_khz": [
         3500,
@@ -102,6 +110,7 @@
     {
       "id": "ham_40m",
       "category": "amateur",
+      "rete": "pubblica",
       "name": "Amateur 40 m (IARU Region 1)",
       "range_khz": [
         7000,
@@ -114,6 +123,7 @@
     {
       "id": "ham_20m",
       "category": "amateur",
+      "rete": "pubblica",
       "name": "Amateur 20 m (IARU Region 1)",
       "range_khz": [
         14000,
@@ -126,6 +136,7 @@
     {
       "id": "ham_10m",
       "category": "amateur",
+      "rete": "pubblica",
       "name": "Amateur 10 m (IARU Region 1)",
       "range_khz": [
         28000,
@@ -138,6 +149,7 @@
     {
       "id": "ham_ft8",
       "category": "amateur",
+      "rete": "pubblica",
       "name": "FT8 digital calling frequencies",
       "freqs_khz": [
         3573,
@@ -156,6 +168,7 @@
     {
       "id": "ncdxf_beacons",
       "category": "beacon",
+      "rete": "pubblica",
       "name": "NCDXF/IARU International Beacon Project",
       "freqs_khz": [
         14100,
@@ -171,6 +184,7 @@
     {
       "id": "wwv_time",
       "category": "time_signal",
+      "rete": "pubblica",
       "name": "WWV time signal (USA)",
       "freqs_khz": [
         2500,
@@ -187,6 +201,7 @@
     {
       "id": "rwm_time",
       "category": "time_signal",
+      "rete": "pubblica",
       "name": "RWM time signal (Russia)",
       "freqs_khz": [
         4996,
@@ -200,6 +215,7 @@
     {
       "id": "dcf77_time",
       "category": "time_signal",
+      "rete": "pubblica",
       "name": "DCF77 time signal (Germany)",
       "freqs_khz": [
         77.5
@@ -211,6 +227,7 @@
     {
       "id": "msf_time",
       "category": "time_signal",
+      "rete": "pubblica",
       "name": "MSF time signal (UK)",
       "freqs_khz": [
         60
@@ -222,6 +239,7 @@
     {
       "id": "volmet_europe",
       "category": "aero_weather",
+      "rete": "pubblica",
       "name": "HF VOLMET Shannon (Western Europe)",
       "freqs_khz": [
         3413,
@@ -236,6 +254,7 @@
     {
       "id": "volmet_northamerica",
       "category": "aero_weather",
+      "rete": "pubblica",
       "name": "HF VOLMET New York and Gander (North Atlantic)",
       "freqs_khz": [
         3485,
@@ -250,6 +269,7 @@
     {
       "id": "navtex_518",
       "category": "maritime_weather",
+      "rete": "pubblica",
       "name": "NAVTEX 518 kHz (international, English)",
       "freqs_khz": [
         518
@@ -261,6 +281,7 @@
     {
       "id": "navtex_490",
       "category": "maritime_weather",
+      "rete": "pubblica",
       "name": "NAVTEX 490 kHz (national language)",
       "freqs_khz": [
         490
@@ -268,6 +289,147 @@
       "mode": "cw",
       "what": "Maritime weather forecasts and navigational warnings in the national language, same 100-baud data signal (IMO NAVTEX manual, MSC.1/Circ.1403).",
       "source": "https://en.wikipedia.org/wiki/NAVTEX"
+    },
+    {
+      "id": "distress_hf_voice",
+      "category": "distress",
+      "rete": "privata",
+      "name": "International distress and safety, HF/MF voice (GMDSS)",
+      "freqs_khz": [
+        2182,
+        4125,
+        6215,
+        8291,
+        12290,
+        16420
+      ],
+      "mode": "usb",
+      "what": "Voice channels for ships in distress, urgency and safety calls; 2182 kHz is the MF distress, safety and calling frequency, with a strictly kept three-minute silence twice each hour. Voice is single sideband, upper sideband.",
+      "source": "https://www.law.cornell.edu/cfr/text/47/80.1077",
+      "sources_more": [
+        "https://en.wikipedia.org/wiki/2182_kHz"
+      ]
+    },
+    {
+      "id": "distress_hf_dsc",
+      "category": "distress",
+      "rete": "privata",
+      "name": "International distress and safety, HF/MF digital selective calling",
+      "freqs_khz": [
+        2187.5,
+        4207.5,
+        6312,
+        8414.5,
+        12577,
+        16804.5
+      ],
+      "mode": "usb",
+      "what": "Digital selective calling alerts from ships: short data bursts (FSK, 100 baud, 170 Hz shift), not voice; a DSC decoder is needed to read them. Coast stations answer on the voice channel.",
+      "source": "https://www.law.cornell.edu/cfr/text/47/80.1077",
+      "sources_more": [
+        "https://en.wikipedia.org/wiki/Digital_selective_calling"
+      ]
+    },
+    {
+      "id": "distress_hf_nbdp",
+      "category": "distress",
+      "rete": "privata",
+      "name": "International distress and safety, HF/MF narrow-band direct printing",
+      "freqs_khz": [
+        2174.5,
+        4177.5,
+        6268,
+        8376.5,
+        12520,
+        16695
+      ],
+      "mode": "usb",
+      "what": "Distress and safety traffic in narrow-band direct printing (radioteletype): a data tone signal, not voice; a decoder is needed to read the text.",
+      "source": "https://www.law.cornell.edu/cfr/text/47/80.1077"
+    },
+    {
+      "id": "distress_mf_500",
+      "category": "distress",
+      "rete": "privata",
+      "name": "500 kHz Morse distress (obsolete)",
+      "freqs_khz": [
+        500
+      ],
+      "mode": "cw",
+      "what": "Former Morse code maritime distress frequency, now obsolete: expect little or nothing on it.",
+      "source": "https://en.wikipedia.org/wiki/2182_kHz"
+    },
+    {
+      "id": "distress_vhf_marine",
+      "category": "distress",
+      "rete": "privata",
+      "name": "Marine VHF distress: channel 16 and channel 70",
+      "freqs_khz": [
+        156525,
+        156800
+      ],
+      "mode": "nbfm",
+      "what": "Channel 16 (156.8 MHz) is the voice distress, safety and calling channel; channel 70 (156.525 MHz) carries digital selective calling alerts (1200 baud data, not voice).",
+      "source": "https://www.law.cornell.edu/cfr/text/47/80.1077",
+      "sources_more": [
+        "https://en.wikipedia.org/wiki/Digital_selective_calling"
+      ]
+    },
+    {
+      "id": "distress_air_121_5",
+      "category": "distress",
+      "rete": "privata",
+      "name": "Aviation emergency frequency 121.5 MHz",
+      "freqs_khz": [
+        121500
+      ],
+      "what": "Civil aviation emergency and distress frequency, monitored by most air traffic control towers and many aircraft; satellites stopped processing 121.5 MHz beacon alerts in 2009.",
+      "source": "https://www.law.cornell.edu/cfr/text/47/87.173",
+      "sources_more": [
+        "https://en.wikipedia.org/wiki/Aircraft_emergency_frequency",
+        "https://en.wikipedia.org/wiki/Cospas-Sarsat"
+      ]
+    },
+    {
+      "id": "distress_air_243",
+      "category": "distress",
+      "rete": "privata",
+      "name": "Military aviation emergency frequency 243.0 MHz",
+      "freqs_khz": [
+        243000
+      ],
+      "what": "Emergency and distress frequency for survival craft and emergency locator transmitters; the military counterpart of 121.5 MHz (its second harmonic).",
+      "source": "https://www.law.cornell.edu/cfr/text/47/87.173",
+      "sources_more": [
+        "https://en.wikipedia.org/wiki/Aircraft_emergency_frequency"
+      ]
+    },
+    {
+      "id": "distress_beacon_406",
+      "category": "distress",
+      "rete": "privata",
+      "name": "406 MHz distress beacons (Cospas-Sarsat)",
+      "range_khz": [
+        406000,
+        406100
+      ],
+      "what": "Digital distress beacons (EPIRB, ELT, PLB): short bursts of about half a second, received by satellites and passed to rescue coordination centres; a ground receiver hears only brief data bursts, no voice.",
+      "source": "https://www.law.cornell.edu/cfr/text/47/87.173",
+      "sources_more": [
+        "https://en.wikipedia.org/wiki/Cospas-Sarsat"
+      ]
+    },
+    {
+      "id": "sar_hf_aero",
+      "category": "emergency_services",
+      "rete": "privata",
+      "name": "Aeronautical HF search and rescue",
+      "freqs_khz": [
+        3023,
+        5680
+      ],
+      "what": "Search and rescue communications on HF for aircraft and rescue units.",
+      "source": "https://www.law.cornell.edu/cfr/text/47/87.173"
     }
   ]
 }

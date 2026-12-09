@@ -1559,11 +1559,9 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "data": result}
 
     if cmd == "radio_band_plan":
-        from services.radio_band_plan import Refused, band_plan
+        from services.radio_band_plan import band_plan
         try:
             result = band_plan(category=args.get("category"), freq_khz=args.get("freq_khz"))
-        except Refused as exc:  # polizia, soccorsi, emergenza: fuori perimetro (prima di ValueError, ne e' la madre)
-            return {"ok": False, "detail": f"refused: {exc}"}
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # file del piano mancante o rotto
@@ -1571,12 +1569,9 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "data": result}
 
     if cmd == "radio_smeter":
-        from services.radio_band_plan import Refused
         from services.radio_smeter import smeter
         try:
             result = smeter(args.get("receiver"), args.get("freq_khz"), args.get("mode"))
-        except Refused as exc:  # polizia, soccorsi, emergenza: fuori perimetro (prima di ValueError, ne e' la madre)
-            return {"ok": False, "detail": f"refused: {exc}"}
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # spento (RADIO_SMETER_ENABLED=0), pausa fra letture, un'altra lettura in corso, piano rotto

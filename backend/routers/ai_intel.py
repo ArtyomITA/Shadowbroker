@@ -1978,23 +1978,23 @@ async def agent_tool_manifest(request: Request):
             {
                 "name": "radio_band_plan",
                 "type": "read",
-                "description": "Public radio frequencies worth listening to (listen only), each with its source: broadcast (long, medium and short wave), amateur bands, beacons, time signals, aviation weather (VOLMET) and maritime weather (NAVTEX). Filter by category or by a frequency in kHz. Reads a local list: it connects to nothing. Police, rescue and emergency radio is not in the plan and is refused.",
+                "description": "Radio frequencies worth listening to (listen only), each with its source and a `rete` field (pubblica or privata): broadcast (long, medium and short wave), amateur bands, beacons, time signals, aviation weather (VOLMET), maritime weather (NAVTEX), international distress and search-and-rescue frequencies. Filter by category or by a frequency in kHz. Reads a local list: it connects to nothing. Police, fire and ambulance networks are national, so they are not in the list; the plan is not a limit.",
                 "parameters": {
-                    "category": {"type": "string", "required": False, "description": "broadcast, amateur, beacon, time_signal, aero_weather or maritime_weather (default: all)"},
+                    "category": {"type": "string", "required": False, "description": "broadcast, amateur, beacon, time_signal, aero_weather, maritime_weather, distress or emergency_services (default: all); words like police, soccorso, sar, emergency are understood"},
                     "freq_khz": {"type": "float", "required": False, "description": "Only the entries that cover this frequency in kHz (e.g. 10000 for the WWV time signal)"},
                 },
-                "returns": "{entries: [{id, category, name, freqs_khz or range_khz, mode, what, source}], count, total, categories, note}; count is how many matched, total the size of the plan: an empty list says so in note",
+                "returns": "{entries: [{id, category, rete (pubblica|privata|non classificata), rete_note? (for privata: the user is responsible for listening), name, freqs_khz or range_khz, mode?, what, source, sources_more?, kiwisdr (false above 30 MHz), receiver_note? (VHF/UHF receiver needed)}], count, total, categories, not_in_plan?, note}; count is how many matched, total the size of the plan: an empty list says so in note",
             },
             {
                 "name": "radio_smeter",
                 "type": "read",
-                "description": "Signal level (S-meter) of a public frequency as heard by ONE public KiwiSDR receiver, a short read of about two seconds (listen only: nothing is transmitted, nothing is recorded, the audio is discarded). It connects to a volunteer's receiver, so reads run one at a time with pauses and an hourly cap; if it is paused the answer says how long to wait. Only frequencies of the public band plan (see radio_band_plan) and receivers of the public directory (see radio_receivers_near). Police, rescue and emergency radio is refused.",
+                "description": "Signal level (S-meter) of a frequency as heard by ONE public KiwiSDR receiver, a short read of about two seconds (listen only: nothing is transmitted, nothing is recorded, the audio is discarded). Any frequency a receiver covers (0-30 MHz) can be read, distress and emergency ones too: the answer carries `rete` (pubblica, privata with the user's-responsibility note, or non classificata off the plan). It connects to a volunteer's receiver, so reads run one at a time with pauses and an hourly cap; if it is paused the answer says how long to wait. Receivers come from the public directory (see radio_receivers_near); the frequencies known with a source are in radio_band_plan. Above 30 MHz (121.5, 156.8, 243, 406 MHz) a KiwiSDR cannot receive: the answer says so and nothing is read.",
                 "parameters": {
                     "receiver": {"type": "string", "required": True, "description": "The url (or exact name) of a receiver returned by radio_receivers_near"},
-                    "freq_khz": {"type": "float", "required": True, "description": "Frequency in kHz, inside the public band plan (e.g. 10000 for the WWV time signal, 77.5 for DCF77)"},
+                    "freq_khz": {"type": "float", "required": True, "description": "Frequency in kHz (e.g. 10000 for the WWV time signal, 2182 for the maritime distress voice channel, 77.5 for DCF77); the frequencies known with a source are in radio_band_plan"},
                     "mode": {"type": "string", "required": False, "description": "am, amn, sam, usb, lsb, cw, cwn or nbfm (default: the mode the plan gives for that frequency)"},
                 },
-                "returns": "{measured: true, dbm, s (e.g. \"S5\" or \"S9+10 dB\"), dbm_peak, dbm_floor, frames, seconds, receiver, url, freq_khz, mode, plan: [{id, name, category}], note} or {measured: false, reason (too_busy, unreachable, timeout, closed, down, refused, redirect, handshake_failed), note} when the receiver cannot be read: pick another from radio_receivers_near",
+                "returns": "{measured: true, dbm, s (e.g. \"S5\" or \"S9+10 dB\"), dbm_peak, dbm_floor, frames, seconds, receiver, url, freq_khz, mode, plan: [{id, name, category}], in_plan, rete (pubblica|privata|non classificata), rete_note? (privata and non classificata: the user is responsible for listening), note} or {measured: false, reason (too_busy, unreachable, timeout, closed, down, refused, redirect, handshake_failed, above_kiwisdr_range), note, rete...} when nothing can be read: pick another receiver from radio_receivers_near; above_kiwisdr_range means a VHF/UHF receiver is needed",
             },
             {
                 "name": "brief_area",
@@ -2949,12 +2949,12 @@ async def api_capabilities(request: Request):
                     "description": "Public KiwiSDR receivers near a point, with free slots and band (reads the list only, no connection).",
                 },
                 "radio_band_plan": {
-                    "args": {"category": "str (broadcast|amateur|beacon|time_signal|aero_weather|maritime_weather, optional)", "freq_khz": "float (optional)"},
-                    "description": "Public radio frequencies to listen to (broadcast, amateur, beacons, time signals, VOLMET, NAVTEX), with sources; reads a local list.",
+                    "args": {"category": "str (broadcast|amateur|beacon|time_signal|aero_weather|maritime_weather|distress|emergency_services, optional)", "freq_khz": "float (optional)"},
+                    "description": "Radio frequencies to listen to (broadcast, amateur, beacons, time signals, VOLMET, NAVTEX, distress and rescue), with sources and `rete` (pubblica|privata); reads a local list.",
                 },
                 "radio_smeter": {
-                    "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (inside the public band plan)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},
-                    "description": "S-meter of a public frequency heard by one public KiwiSDR receiver (about 2 s, listen only, one at a time with pauses).",
+                    "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (0-30 MHz; any frequency, the plan only classifies it)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},
+                    "description": "S-meter of a frequency heard by one public KiwiSDR receiver (about 2 s, listen only, one at a time with pauses); the answer says `rete`.",
                 },
                 "osint_lookup": {
                     "args": {"tool": "str (ip|dns|whois|certs|threats|bgp|sanctions|cve|mac|github|leaks|sweep_init)", "...": "tool-specific params"},

@@ -1,8 +1,10 @@
 """Radio, tappa 1: S-meter di un ricevitore KiwiSDR pubblico (solo ricezione).
 
-Si collega a UN ricevitore preso dall'elenco pubblico, lo sintonizza su una frequenza del piano delle bande
-pubbliche e legge il livello (S-meter) per un paio di secondi. L'audio che il ricevitore manda viene scartato
-subito: non si salva e non si decodifica (l'ascolto e il testo sono la tappa 2). Non si trasmette mai.
+Si collega a UN ricevitore preso dall'elenco pubblico, lo sintonizza su una frequenza e legge il livello (S-meter)
+per un paio di secondi. Ogni frequenza si puo' leggere (polizia, soccorso, emergenza, reti private comprese): il
+risultato dice se la rete e' pubblica, privata o non classificata (frequenza fuori dal piano). L'audio che il
+ricevitore manda viene scartato subito: non si salva e non si decodifica (l'ascolto e il testo sono la tappa 2).
+Non si trasmette mai.
 
 Le macchine dei ricevitori sono di volontari: una lettura alla volta, con pause e un tetto all'ora, e un
 interruttore (RADIO_SMETER_ENABLED=0) che spegne il comando. L'IP di chi legge e' visibile al volontario.
@@ -20,7 +22,7 @@ from collections import deque
 from typing import Any
 from urllib.parse import urlsplit
 
-from services.radio_band_plan import Refused, covers, load_plan, refused_freq
+from services.radio_band_plan import KIWISDR_MAX_KHZ, RECEIVER_NOTE, combined_rete, covers, load_plan, rete_fields
 from services.radio_receive import _band_khz, _directory
 
 # modo -> taglio basso/alto del filtro in Hz (le stesse impostazioni di default del client ufficiale KiwiSDR)
@@ -236,7 +238,7 @@ def _wait_needed(key: Any, now: float) -> float:
 
 def _mode(value: Any, entries: list[dict[str, Any]]) -> str:
     if value is None or value == "":
-        first = str(entries[0].get("mode") or "am").lower()
+        first = str((entries[0].get("mode") if entries else None) or "am").lower()
         return first if first in PASSBANDS else "am"
     mode = str(value).strip().lower()
     if mode not in PASSBANDS:
@@ -244,28 +246,36 @@ def _mode(value: Any, entries: list[dict[str, Any]]) -> str:
     return mode
 
 
+def _context(khz: float, mode: str, entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """Cosa dice il piano di questa frequenza: le voci che la coprono e la `rete` (nota compresa)."""
+    return {
+        "freq_khz": khz,
+        "mode": mode,
+        "plan": [{"id": e.get("id"), "name": e.get("name"), "category": e.get("category")} for e in entries],
+        "in_plan": bool(entries),
+        **rete_fields(combined_rete(entries)),
+    }
+
+
 def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
-    """Il livello (S-meter) di una frequenza pubblica vista da UN ricevitore dell'elenco; una lettura breve."""
+    """Il livello (S-meter) di una frequenza vista da UN ricevitore dell'elenco; una lettura breve, solo ricezione."""
     if not enabled():
         raise RuntimeError("radio_smeter is switched off (RADIO_SMETER_ENABLED=0)")
     if isinstance(freq_khz, bool) or freq_khz in (None, ""):
-        raise ValueError("freq_khz is required (kHz, a frequency of the public band plan)")
+        raise ValueError("freq_khz is required (kHz)")
     try:
         khz = float(freq_khz)
     except (TypeError, ValueError):
         raise ValueError("freq_khz must be a number") from None
     if not math.isfinite(khz) or khz <= 0:
         raise ValueError("freq_khz must be a positive finite number")
-    why = refused_freq(khz)
-    if why:
-        raise Refused(why)
     entries = [e for e in load_plan() if covers(e, khz)]
     entries.sort(key=lambda e: isinstance(e.get("range_khz"), list))  # un canale preciso (FT8, radiofaro) prima di una banda larga
-    if not entries:
-        raise ValueError(
-            f"{khz:g} kHz is not in the public band plan: call radio_band_plan to see the bands that can be read"
-        )
     mode = _mode(mode, entries)
+    if khz > KIWISDR_MAX_KHZ:  # nessun ricevitore e nessuna pausa consumata: non e' una lettura che si puo' fare
+        out = _failed("above_kiwisdr_range", f"{khz:g} kHz: {RECEIVER_NOTE}; nothing was read")
+        out.update(receiver=None, url=None, **_context(khz, mode, entries))
+        return out
     node = find_receiver(receiver)
     band = _band_khz(node)
     if band and not band[0] <= khz <= band[1]:
@@ -309,13 +319,7 @@ def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
     finally:
         _run.release()
 
-    out.update(
-        receiver=str(node.get("name") or "")[:60],
-        url=str(node.get("url") or "")[:120],
-        freq_khz=khz,
-        mode=mode,
-        plan=[{"id": e.get("id"), "name": e.get("name"), "category": e.get("category")} for e in entries],
-    )
+    out.update(receiver=str(node.get("name") or "")[:60], url=str(node.get("url") or "")[:120], **_context(khz, mode, entries))
     if out.get("measured"):
         out["note"] = (
             "one short read (about two seconds), not a long-term level: it depends on this receiver's antenna, the hour "
