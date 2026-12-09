@@ -203,6 +203,23 @@ def test_receiver_says_no(text, reason):
     assert not any(s.startswith("SET mod=") for s in ws.sent)
 
 
+@pytest.mark.parametrize("code", ["1", "2", "5", "x"])
+def test_any_badp_but_zero_is_a_refusal(code):
+    out = sm.read_level(FakeWS([msg(f"badp={code}")] + good_script()), 10000.0, "am", clock=Clock())
+    assert out["measured"] is False and out["reason"] == "refused"
+
+
+def test_badp_zero_is_the_open_receiver_saying_password_ok():
+    # caso reale 9/12 (K0LTO, KW5USA): un ricevitore aperto risponde "MSG badp=0"; trattarlo da rifiuto bloccava ogni lettura
+    out = sm.read_level(FakeWS([msg("badp=0")] + good_script()), 10000.0, "am", clock=Clock())
+    assert out["measured"] is True and out["frames"] == sm.SAMPLE_FRAMES
+
+
+def test_badp_zero_among_other_keys_is_fine_too():
+    out = sm.read_level(FakeWS([msg("chan_no_pwd=0 badp=0 max_camp=4")] + good_script()), 10000.0, "am", clock=Clock())
+    assert out["measured"] is True
+
+
 def test_receiver_closing_is_a_reason_not_an_exception():
     class Closed(Exception):
         pass

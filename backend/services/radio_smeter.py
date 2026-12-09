@@ -120,7 +120,7 @@ def read_level(ws: Any, freq_khz: float, mode: str, clock: Any = None) -> dict[s
         if kind == "msg":
             if "too_busy" in value:
                 return _failed("too_busy", "all the receiver's slots are taken: try another receiver or retry later")
-            if "badp" in value:
+            if value.get("badp", "0") != "0":  # badp=0 e' il "password ok" del ricevitore aperto (prova dal vivo 9/12), 1 e oltre rifiuto
                 return _failed("refused", "the receiver wants a password or refused this address")
             if "down" in value:
                 return _failed("down", "the receiver reports it is down")
