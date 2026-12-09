@@ -260,7 +260,7 @@
       "category": "distress",
       "rete": "privata",
       "name": "Marine VHF distress: channel 16 and channel 70",
-      "freqs_khz": [156525, 156800],
+      "freqs_khz": [156800, 156525],
       "mode": "nbfm",
       "what": "Channel 16 (156.8 MHz) is the voice distress, safety and calling channel; channel 70 (156.525 MHz) carries digital selective calling alerts (1200 baud data, not voice).",
       "source": "https://www.law.cornell.edu/cfr/text/47/80.1077",

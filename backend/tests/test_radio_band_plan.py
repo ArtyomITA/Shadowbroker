@@ -314,7 +314,7 @@ REFERENCE_FREQS = {  # kHz, from the sources named in the plan: a typo in the da
     "distress_hf_dsc": [2187.5, 4207.5, 6312, 8414.5, 12577, 16804.5],
     "distress_hf_nbdp": [2174.5, 4177.5, 6268, 8376.5, 12520, 16695],
     "distress_mf_500": [500],
-    "distress_vhf_marine": [156525, 156800],
+    "distress_vhf_marine": [156800, 156525],
     "distress_air_121_5": [121500],
     "distress_air_243": [243000],
     "sar_hf_aero": [3023, 5680],
