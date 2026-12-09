@@ -2646,6 +2646,20 @@ async def agent_tool_manifest(request: Request):
                 "parameters": {},
             },
             {
+                "name": "tune_sdr",
+                "type": "view",
+                "description": "Select a public KiwiSDR receiver in the SDR TRACKER panel and prepare the tuning (frequency and mode) for the operator. "
+                               "It opens no window and plays nothing: listening starts only when the operator presses LISTEN there, with the KiwiSDR consent as always. "
+                               "The answer is 'requested', never 'listening'. Any frequency up to 30 MHz can be requested (the answer carries `rete`: pubblica, privata or non classificata); "
+                               "above 30 MHz a KiwiSDR cannot receive and nothing is requested. Receive only. View-only: allowed on the restricted tier.",
+                "parameters": {
+                    "receiver": {"type": "string", "required": True, "description": "The url (or exact name) of a receiver returned by radio_receivers_near"},
+                    "freq_khz": {"type": "float", "required": True, "description": "Frequency in kHz"},
+                    "mode": {"type": "string", "required": False, "description": "am, amn, sam, usb, lsb, cw, cwn or nbfm (default: the mode the band plan gives for that frequency)"},
+                },
+                "returns": "{requested: true, listening: false, receiver, url, f, freq_khz, mode, plan, in_plan, plan_note? (not in the plan), rete, rete_note?, note, delivery} or {requested: false, reason: above_kiwisdr_range, note, rete...}",
+            },
+            {
                 "name": "get_view_state",
                 "type": "read",
                 "description": "What the operator is looking at on the dashboard map: view bounds, center, zoom, "
@@ -3055,6 +3069,10 @@ async def api_capabilities(request: Request):
                     "description": "Open the card of an aircraft or ship in the live data. View-only (any tier).",
                 },
                 "clear_selection": {"args": {}, "description": "Close the open entity card. View-only (any tier)."},
+                "tune_sdr": {
+                    "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (0-30 MHz)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},
+                    "description": "Select a public KiwiSDR receiver in the SDR TRACKER panel with the frequency ready; the operator presses LISTEN to listen (requested, never listening). View-only (any tier); receive only.",
+                },
                 "get_view_state": {
                     "args": {},
                     "description": "What the operator is looking at on the map (bounds, zoom, selection, counts, layers on).",
