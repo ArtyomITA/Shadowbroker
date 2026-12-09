@@ -100,7 +100,7 @@ def test_natural_persons_are_counted_and_never_listed(folder):
     out = ask()
     assert sorted(by_id(out)) == ["ofcom:12/1", "ofcom:13/1", "ofcom:15/1"]
     assert out["sources"][0]["private_hidden"] == 3
-    assert "3 licences of private individuals" in out["note"] and "never listed" in out["note"]
+    assert "3 licences of private individuals" in out["note"] and "not listed" in out["note"]
     dump = json.dumps(out)
     assert "Smith" not in dump and "John Brown" not in dump and "ofcom:10/1" not in dump and "ofcom:14/1" not in dump
 
@@ -237,7 +237,7 @@ def test_the_manifest_tells_the_model_about_the_ofcom_rows():
 
     text = (Path(__file__).resolve().parents[1] / "routers" / "ai_intel.py").read_text(encoding="utf-8")
     entry = text[text.index('"name": "radio_networks_near"'):][:7000]
-    for word in ("Ofcom licence register", "private individuals", "not_on_disk", "frequencies_more", "register_rows_without_coordinates", "transmit_mhz"):
+    for word in ("Ofcom licence register", "private individuals", "private_probable_hidden", "not_on_disk", "frequencies_more", "register_rows_without_coordinates", "transmit_mhz"):
         assert word in entry, word
 
 def test_a_licence_is_hidden_whatever_the_order_of_its_rows(folder):
@@ -299,3 +299,73 @@ def test_the_scan_cache_stays_small(folder):
     for i in range(radio_ofcom.CACHE_MAX + 6):
         ask(radius=1 + i * 0.1)
     assert len(radio_ofcom._cache) <= radio_ofcom.CACHE_MAX
+
+# --- T45, P1 di REVISORE #1242: nomi di persona scritti come ragione sociale (nessun cognome, nessun titolo) ---
+PERSON_SHAPED = ["David Hingley", "Iftikhar Amin", "Jackie Moores", "Rashid Khan", "Salman Mahmood"]  # i primi casi del file vero
+
+
+@pytest.mark.parametrize("name", PERSON_SHAPED)
+def test_a_holder_name_with_the_shape_of_a_person_is_hidden_and_counted_as_probable(folder, name):
+    write_csv(folder, [line("50/1", company=name), line("51/1", company="Acme Taxis Limited")])
+    out = ask()
+    assert sorted(by_id(out)) == ["ofcom:51/1"]
+    meta = out["sources"][0]
+    assert meta["private_hidden"] == 1 and meta["private_probable_hidden"] == 1
+    assert "hidden only because the holder name looks like a person's" in out["note"] and "some real organisations may be among them" in out["note"]
+    assert name not in json.dumps(out) and "never listed" not in out["note"]
+
+
+@pytest.mark.parametrize("name", ["Lancashire Constabulary", "Associated British Ports", "Royal National Lifeboat Institution", "National Coastwatch Institution",
+                                  "Belfast Harbour Commissioners", "Ashton Central Mosque", "Met Office", "Tampnet As", "Dundee Ice Arena"])
+def test_an_organisation_word_keeps_a_licence_listed_even_when_it_is_all_letters(folder, name):
+    write_csv(folder, [line("52/1", company=name)])
+    out = ask()
+    assert sorted(by_id(out)) == ["ofcom:52/1"] and out["sources"][0]["private_probable_hidden"] == 0 and "private individuals" not in (out.get("note") or "")
+
+
+def test_a_surname_or_a_title_is_sure_and_is_not_counted_as_probable(folder):
+    write_csv(folder, [line("53/1", surname="Smith", company="-"), line("54/1", company="Mrs Jane Doe"), line("55/1", company="Rashid Khan")])
+    meta = ask()["sources"][0]
+    assert meta["private_hidden"] == 3 and meta["private_probable_hidden"] == 1
+
+
+def test_a_sure_row_makes_the_whole_licence_sure_whatever_the_order(folder):
+    write_csv(folder, [line("56/1", company="Rashid Khan"), line("56/1", company="Rashid Khan", surname="Khan", kind="R", hz="461725000"),
+                       line("57/1", company="Rashid Khan", surname="Khan"), line("57/1", company="Rashid Khan", kind="R", hz="461725000"),
+                       line("58/1", company="Rashid Khan"), line("58/1", company="Rashid Khan", kind="R", hz="461725000")])
+    out = ask()
+    assert out["count"] == 0 and out["sources"][0]["private_hidden"] == 3 and out["sources"][0]["private_probable_hidden"] == 1
+
+
+def test_a_probable_row_hides_the_licence_even_if_another_row_looks_like_a_firm(folder):
+    write_csv(folder, [line("59/1", company="Acme Taxis Limited"), line("59/1", company="Rashid Khan", kind="R", hz="461725000")])
+    out = ask()
+    assert out["count"] == 0 and out["sources"][0]["private_probable_hidden"] == 1
+
+
+def test_a_firm_row_after_a_probable_row_does_not_bring_the_licence_back(folder):
+    write_csv(folder, [line("59/2", company="Rashid Khan"), line("59/2", company="Acme Taxis Limited", kind="R", hz="461725000")])
+    out = ask()
+    assert out["count"] == 0 and out["sources"][0]["private_hidden"] == 1 and out["sources"][0]["private_probable_hidden"] == 1
+
+
+def test_a_row_the_register_marks_not_publishable_is_sure_not_probable(folder):
+    write_csv(folder, [line("59/3", company="Acme Taxis Limited", publishable="No")])
+    meta = ask()["sources"][0]
+    assert meta["private_hidden"] == 1 and meta["private_probable_hidden"] == 0
+
+
+def test_the_coverage_says_uk_only_when_the_point_is_not_in_the_united_kingdom(folder, monkeypatch):
+    monkeypatch.setenv(rn.SOURCES_ENV, "ofcom,radioid")
+    write_csv(folder, [line("60/1", lat="53.3500", lng="-6.2600")])  # Dublino: dentro il rettangolo del registro, fuori dal Regno Unito
+    for country, uk_only in (("Ireland", True), ("United Kingdom", False), (None, False)):
+        monkeypatch.setattr(rn, "_radioid_networks", lambda lat, lng, c=country: ([], {"name": "radioid", "ok": True, "elements": 0, "country": c}))
+        meta = next(s for s in rn.networks_near(53.35, -6.26, 5)["sources"] if s["name"] == "ofcom")
+        assert meta["coverage"].startswith("UK licences only: the point is in Ireland") is (uk_only and country == "Ireland")
+        assert ("UK licences only" in meta["coverage"]) is uk_only
+
+
+def test_the_licence_text_says_the_data_gov_uk_record_is_a_2017_snapshot():
+    assert "2017 snapshot" in rn.OFCOM_LICENCE
+    item = next(i for i in radio_dati.load_registry() if i["id"] == rn.OFCOM_ID)
+    assert "2017" in item["licence"] and "2017" in item["licence_it"]

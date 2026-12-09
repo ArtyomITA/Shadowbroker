@@ -49,8 +49,8 @@ FREQ_CAP = 30  # frequenze per elenco e per licenza (trasmette, riceve, altre); 
 OFCOM_BOX = (49.5, 61.5, -9.0, 2.5)  # lat min, lat max, lng min, lng max: fuori da qui il registro Ofcom non si legge
 OFCOM_ID = "ofcom_wtr"
 OFCOM_URL = "https://www.ofcom.org.uk/spectrum/information/data/wireless-telegraphy-licences-data"
-OFCOM_LICENCE = ("Open Government Licence v3.0 (data.gov.uk lists the Wireless Telegraphy Register under it, publisher Ofcom; Ofcom's own page "
-                 "was not readable by an automated reader). Contains public sector information licensed under the Open Government Licence v3.0. "
+OFCOM_LICENCE = ("Open Government Licence v3.0 (the data.gov.uk record that lists the Wireless Telegraphy Register under it, publisher Ofcom, is a 2017 snapshot; "
+                 "Ofcom's own page was not readable by an automated reader). Contains public sector information licensed under the Open Government Licence v3.0. "
                  "The licence does not cover personal data: licences of private individuals are not shown")
 # categoria e rete dal NOME del prodotto nel registro, non dal testo della licenza: nessun nome qui sotto vuol dire "non classificata, senza categoria"
 OFCOM_PRODUCTS: dict[str, tuple[str | None, str]] = {
@@ -407,10 +407,25 @@ def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict
     rows = [_ofcom_row(rec) for rec in zone["licences"]]
     meta = {"name": "ofcom", "ok": True, "provider": "Ofcom Wireless Telegraphy Register (file on this machine)", "licence": OFCOM_LICENCE,
             "file_saved": zone["file_date"], "elements": len(rows), "private_hidden": zone["private_hidden"],
-            "register_rows_without_coordinates": zone["without_coordinates"],
+            "private_probable_hidden": zone["private_probable_hidden"], "register_rows_without_coordinates": zone["without_coordinates"],
             "coverage": "one row per licence, with the sites inside the radius; category and rete come from the register's product name; "
-                        "a licence of a person written as a company name without a title cannot be told from a firm"}
+                        "a person's licence is hidden when the register gives a surname or a title, or (probable, counted apart) when the holder name looks like a "
+                        "person's: a real organisation with such a name is hidden too, and a person written like a firm is still shown"}
     return rows, meta
+
+
+UK_NAMES = {"united kingdom", "uk", "great britain", "gb", "england", "scotland", "wales", "northern ireland"}
+
+
+def _say_uk_only(results: list[tuple[list[dict[str, Any]], dict[str, Any]]]) -> None:
+    """The Ofcom box also covers Ireland and the French coast: when RadioID's own lookup puts the point in another country, the Ofcom `coverage` says UK licences only."""
+    country = next((m.get("country") for _, m in results if m.get("name") == "radioid" and m.get("ok") and m.get("country")), None)
+    if not country or str(country).strip().lower() in UK_NAMES:
+        return
+    for _, meta in results:
+        if meta.get("name") == "ofcom" and meta.get("ok"):
+            meta["coverage"] = (f"UK licences only: the point is in {country}, whose own licences are not in this register (its box also covers part of Ireland and the French coast); "
+                                + meta["coverage"])
 
 
 def _not_covered(country: str | None) -> str:
@@ -462,6 +477,7 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         if "ofcom" in names and _in_ofcom_box(lat, lng):
             jobs.append(pool.submit(_run, "ofcom", _ofcom_networks, lat, lng, radius))
         results = [j.result() for j in jobs]
+    _say_uk_only(results)
     rows = [row for part, _ in results for row in part]
     sources = [meta for _, meta in results]
     answered = [s for s in sources if s["ok"]]
@@ -511,8 +527,10 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         if n:
             notes.append(f"{n} networks have no `{field}` information in their source and are left out of this filtered answer: ask without the `{field}` filter to see them")
     hidden = sum(s.get("private_hidden") or 0 for s in sources)
+    probable = sum(s.get("private_probable_hidden") or 0 for s in sources)
     if hidden:
-        notes.append(f"{hidden} licences of private individuals (or marked not publishable in the register) in this zone are not shown (personal data: counted, never listed)")
+        notes.append(f"{hidden} licences of private individuals (or marked not publishable in the register, or with a holder name that looks like a person's) in this zone are not shown (personal data: counted, not listed)"
+                     + (f"; {probable} of them are hidden only because the holder name looks like a person's, so some real organisations may be among them" if probable else ""))
     unplaced = max((s.get("register_rows_without_coordinates") or 0 for s in sources), default=0)
     if unplaced:
         notes.append(f"{unplaced} rows of the Ofcom register have no coordinates (area and mobile licences): they cannot be placed in a zone and are not listed here")

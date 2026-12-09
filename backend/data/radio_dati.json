@@ -62,8 +62,8 @@
    "what": "UK radio licences with site and frequency (business radio, public services where licensed). CSV.",
    "what_it": "Licenze radio del Regno Unito con sito e frequenza (radio aziendali, servizi pubblici dove hanno licenza). CSV.",
    "size_bytes": 53681282,
-   "licence": "Open Government Licence v3.0: data.gov.uk lists the Wireless Telegraphy Register under it, publisher Ofcom (Ofcom's own page was not readable by an automated reader). Attribution: Contains public sector information licensed under the Open Government Licence v3.0. The licence does not cover personal data, so licences of private individuals are not shown",
-   "licence_it": "Open Government Licence v3.0: data.gov.uk elenca il Wireless Telegraphy Register con questa licenza, editore Ofcom (la pagina di Ofcom non era leggibile da un lettore automatico). Attribuzione: Contains public sector information licensed under the Open Government Licence v3.0. La licenza non copre i dati personali, quindi le licenze di privati non sono mostrate",
+   "licence": "Open Government Licence v3.0: the data.gov.uk record that lists the Wireless Telegraphy Register under it, publisher Ofcom, is a 2017 snapshot (Ofcom's own page was not readable by an automated reader). Attribution: Contains public sector information licensed under the Open Government Licence v3.0. The licence does not cover personal data, so licences of private individuals are not shown",
+   "licence_it": "Open Government Licence v3.0: il record di data.gov.uk che elenca il Wireless Telegraphy Register con questa licenza, editore Ofcom, e' un'istantanea del 2017 (la pagina di Ofcom non era leggibile da un lettore automatico). Attribuzione: Contains public sector information licensed under the Open Government Licence v3.0. La licenza non copre i dati personali, quindi le licenze di privati non sono mostrate",
    "used_by": ["radio_networks_near"],
    "read_by": ["radio_networks_near"],
    "snapshot": {"date": "2026-12-09", "last_modified": "Wed, 09 Dec 2026 08:45:02 GMT", "bytes": 53681282, "sha256": "7dd68329f227afc32126113acc3325d9af7d37d9216255118430a75f45116096"}

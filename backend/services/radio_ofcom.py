@@ -2,7 +2,8 @@
 
 Il file lo scarica l'utente dalla pagina di avvio (radio_dati, 53 MB, sull'unita' E:). Qui solo la lettura: una zona
 (centro e raggio) diventa l'elenco delle licenze con siti e frequenze. Le licenze di persone fisiche (e le righe che il registro segna come non pubblicabili) NON escono: si
-contano soltanto, perche' la Open Government Licence non copre i dati personali. Stdlib; un file che non e' quello
+contano soltanto, perche' la Open Government Licence non copre i dati personali. Le persone sicure (cognome, titolo) e quelle PROBABILI
+(il nome ha la forma di un nome di persona, regola di radio_persons) si contano a parte: tra le probabili puo' esserci un ente vero. Stdlib; un file che non e' quello
 atteso e' un errore dichiarato, mai una zona vuota."""
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+
+from services.radio_persons import looks_like_person
 
 NEED = ("Licence Number", "Frequency (Hz)", "Station Type", "Channel Width (Hz)", "Antenna ERP", "Antenna ERP Unit", "Antenna ERP Type",
         "Emission Code", "Licencee Surname", "Licencee Company", "Product Description", "Latitude(Deg)", "Longitude(Deg)", "Publishable")
@@ -30,12 +33,15 @@ def _blank(value: str) -> bool:
     return value.strip() in ("", "-")
 
 
-def is_person(surname: str, company: str) -> bool:
-    """True se la licenza e' di una persona fisica: ha un cognome, oppure il nome e' un nome proprio con titolo e senza parole da ente.
-    Un nome di persona scritto come ragione sociale senza titolo non si distingue da una ditta: il registro non lo dice."""
+def person_kind(surname: str, company: str) -> str | None:
+    """"sure" se la licenza e' di una persona fisica: ha un cognome, oppure un titolo (Mr, Dr...) davanti a un nome senza parole da ente.
+    "probable" se il nome ha solo la forma di uno di persona (due-quattro parole di lettere, senza parole da ente): puo' essere un ente vero.
+    None per il resto. Una persona scritta come ragione sociale con parole da ente (o con una sigla) resta elencata: il registro non lo dice."""
     if not _blank(surname):
-        return True
-    return bool(_PERSON_TITLE.match(company.strip())) and not _ORG_WORD.search(company)
+        return "sure"
+    if _PERSON_TITLE.match(company.strip()) and not _ORG_WORD.search(company):
+        return "sure"
+    return "probable" if looks_like_person(company) else None
 
 
 def _float(value: str) -> float | None:
@@ -59,7 +65,7 @@ def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str,
     dlat = radius_km / 111.0
     dlng = radius_km / (111.0 * max(math.cos(math.radians(lat)), 0.05))
     licences: dict[str, dict[str, Any]] = {}
-    private: set[str] = set()
+    private: dict[str, bool] = {}  # numero -> True se nascosta solo per la forma del nome (probabile), False se sicura
     without_coordinates = 0
     with _scan_lock, open(path, encoding="utf-8-sig", newline="") as handle:
         reader = csv.reader(handle)
@@ -83,12 +89,15 @@ def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str,
             if dist > radius_km:
                 continue
             number = row[ix["Licence Number"]]
-            if number in private:
+            if private.get(number) is False:
                 continue
             # una persona fisica, o una riga che il registro stesso segna come non pubblicabile: contata, mai elencata
-            if row[ix["Publishable"]].strip().lower() == "no" or is_person(row[ix["Licencee Surname"]], row[ix["Licencee Company"]]):
-                private.add(number)
+            kind = "sure" if row[ix["Publishable"]].strip().lower() == "no" else person_kind(row[ix["Licencee Surname"]], row[ix["Licencee Company"]])
+            if kind:
+                private[number] = private.get(number, True) and kind == "probable"  # una riga sicura la rende sicura, per qualunque ordine
                 licences.pop(number, None)
+                continue
+            if number in private:  # nascosta da un'altra riga: le righe seguenti non la rimettono fuori
                 continue
             rec = licences.get(number)
             if rec is None:
@@ -107,7 +116,8 @@ def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str,
             erp = _float(row[ix["Antenna ERP"]])
             if erp is not None and row[ix["Antenna ERP Unit"]].strip() == "W" and row[ix["Antenna ERP Type"]].strip() == "E":
                 rec["erp_w"] = erp if rec["erp_w"] is None else max(rec["erp_w"], erp)
-    out = {"licences": list(licences.values()), "private_hidden": len(private), "without_coordinates": without_coordinates,
+    out = {"licences": list(licences.values()), "private_hidden": len(private),
+           "private_probable_hidden": sum(private.values()), "without_coordinates": without_coordinates,
            "file_date": time.strftime("%Y-%m-%d", time.gmtime(stat.st_mtime))}
     if len(_cache) >= CACHE_MAX:
         _cache.pop(next(iter(_cache)))
