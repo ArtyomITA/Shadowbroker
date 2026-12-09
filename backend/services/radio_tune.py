@@ -2,7 +2,7 @@
 
 Il modello chiede "sintonizza questo ricevitore su questa frequenza": il cruscotto seleziona il ricevitore
 nel pannello SDR TRACKER e prepara l'indirizzo sintonizzato (?f=<kHz><modo>). NON si apre nessuna finestra e non
-si ascolta nulla: l'ascolto comincia solo quando l'utente preme LISTEN (e il consenso KiwiSDR resta quello di
+si ascolta nulla: l'ascolto comincia solo quando l'utente preme TUNE IN (e il consenso KiwiSDR resta quello di
 sempre). L'esito e' quindi "sintonia richiesta", mai "stai ascoltando". Il ricevitore viene dall'elenco pubblico,
 come per radio_smeter. Ogni frequenza fino a 30 MHz si sintonizza (polizia, soccorso, reti private comprese: la
 risposta dice se la rete e' pubblica, privata o non classificata); sopra 30 MHz un KiwiSDR non riceve e non si
@@ -19,7 +19,7 @@ from services.radio_band_plan import KIWISDR_MAX_KHZ, RECEIVER_NOTE, covers, loa
 NOT_IN_PLAN = "non e' nel piano"
 LISTEN_NOTE = (
     "tuning requested, not listening: the dashboard selected the receiver and prepared the tuned address; "
-    "listening starts only when the user presses LISTEN there (the KiwiSDR consent stays as it is). "
+    "listening starts only when the user presses TUNE IN there (the KiwiSDR consent stays as it is). "
     "Nothing is played, recorded or decoded by this request"
 )
 

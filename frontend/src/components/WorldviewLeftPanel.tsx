@@ -499,6 +499,8 @@ function SdrTracker({
   const [consentDialogMode, setConsentDialogMode] = useState<'consent' | 'edit'>('consent');
   const [currentCallsign, setCurrentCallsign] = useState('');
   const popupRef = useRef<Window | null>(null);
+  // Vergilius D7a: the tuning the open window was opened on, to tell it from a newer request
+  const [openedTune, setOpenedTune] = useState('');
 
   // Poll to detect when user closes the popup
   useEffect(() => {
@@ -535,6 +537,7 @@ function SdrTracker({
       'kiwisdr_receiver',
       'width=800,height=600,menubar=no,toolbar=no,location=no,status=no',
     );
+    setOpenedTune(sdr.tune ? tuneLabel(sdr.tune) : '');
     setIsListening(true);
   };
 
@@ -649,9 +652,11 @@ function SdrTracker({
             TUNING REQUESTED: {tuneLabel(sdr.tune)}
           </span>
           <span className="text-[var(--text-muted)]">
-            {isListening
-              ? 'a receiver window is open: close it and press TUNE IN again to use this tuning'
-              : 'not listening yet: press TUNE IN to listen'}
+            {!isListening
+              ? 'not listening yet: press TUNE IN to listen'
+              : openedTune === tuneLabel(sdr.tune)
+                ? 'the receiver window is open on this tuning'
+                : 'a receiver window is open on another tuning: close it and press TUNE IN again to use this one'}
           </span>
         </div>
       )}
@@ -1805,6 +1810,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                 {/* SDR TRACKER — pinned to TOP when active, with embedded receiver */}
                 {trackedSdr && (
                   <SdrTracker
+                    key={trackedSdr.url || trackedSdr.name}
                     sdr={trackedSdr}
                     onRelease={() => setTrackedSdr?.(null)}
                     onFlyTo={() => onFlyTo?.(trackedSdr.lat, trackedSdr.lon)}

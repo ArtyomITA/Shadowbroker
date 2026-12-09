@@ -113,6 +113,11 @@ describe('tune_sdr never opens anything by itself', () => {
     expect(panel).toContain("localStorage.getItem('kiwisdr_consent_v1') === '1'");
     expect(panel).toContain('TUNING REQUESTED');
     expect(panel).not.toMatch(/now listening|you are listening/i);
+    // a new request on another receiver replaces the tracker (the old window closes), and the box says
+    // whether the open window is on the requested tuning or on an older one
+    expect(panel).toContain('key={trackedSdr.url || trackedSdr.name}');
+    expect(panel).toContain('the receiver window is open on this tuning');
+    expect(panel).toContain('open on another tuning: close it and press TUNE IN again');
   });
 
   it('the hook has no way to open a window or touch the consent', () => {

@@ -179,7 +179,7 @@ VIEW_COMMANDS = frozenset({
     "select_entity",
     "clear_selection",
     # Vergilius D7a: seleziona un ricevitore pubblico e prepara la sintonia nel pannello SDR TRACKER. Non apre
-    # finestre e non ascolta: l'ascolto parte solo dal clic LISTEN dell'utente (consenso KiwiSDR compreso).
+    # finestre e non ascolta: l'ascolto parte solo dal clic TUNE IN dell'utente (consenso KiwiSDR compreso).
     "tune_sdr",
 })
 
