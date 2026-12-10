@@ -1,4 +1,4 @@
-"""Italian emergency feeds: INGV earthquakes and MeteoAlarm Italy warnings.
+"""Italian emergency feeds: INGV earthquakes, MeteoAlarm Italy warnings and the Protezione Civile bulletin.
 
 Both write into layers that the USGS and NWS fetchers already feed (`earthquakes`,
 `weather_alerts`), with the same item shape plus a `source` tag, so the map,
@@ -10,7 +10,8 @@ earth_observation.py).
 import logging
 import re
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from services.fetchers._store import _data_lock, _mark_fresh, latest_data
 from services.fetchers.retry import with_retry
@@ -20,6 +21,10 @@ logger = logging.getLogger(__name__)
 
 INGV_SOURCE = "INGV"
 METEOALARM_SOURCE = "MeteoAlarm"
+DPC_SOURCE = "Protezione Civile"
+DPC_REPO = "pcm-dpc/DPC-Bollettini-Criticita-Idrogeologica-Idraulica"  # CC BY 4.0: credit the DPC
+DPC_RAW = f"https://raw.githubusercontent.com/{DPC_REPO}/master/files/"
+DPC_API = f"https://api.github.com/repos/{DPC_REPO}"
 INGV_URL = "https://webservices.ingv.it/fdsnws/event/1/query"
 METEOALARM_IT_URL = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-italy"
 INGV_MIN_MAG = 2.0  # INGV logs thousands of M<2 events a month: not alert material
@@ -197,6 +202,127 @@ def parse_meteoalarm(payload, now=None):
     return out
 
 
+# --- Protezione Civile (DPC): the national hydrogeological / hydraulic / thunderstorm bulletin -------------------
+# One bulletin a day (about 14:00, more if corrected): a TopoJSON map for today and one for tomorrow, 150-190 alert
+# zones with real borders, each zone with a level per risk. MeteoAlarm repeats the same alerts as a point per region.
+_DPC_COLOUR = {2: "gialla", 3: "arancione", 4: "rossa"}
+_DPC_SEVERITY = {2: "Moderate", 3: "Severe", 4: "Extreme"}  # same scale as the MeteoAlarm items
+_DPC_RISKS = (
+    ("Per rischio idrogeologico", "idrogeologico"),
+    ("Per rischio idraulico", "idraulico"),
+    ("Per rischio temporali", "temporali"),
+)
+_DPC_INDEX = re.compile(r"^(\d{8}_\d{4})\.json$")
+
+
+
+def _dpc_level(text):
+    """1-4 from a DPC level text ('Moderata / ALLERTA ARANCIONE'); 1 means no alert."""
+    up = str(text or "").upper()
+    return 4 if "ROSSA" in up else 3 if "ARANCIONE" in up else 2 if "GIALLA" in up else 1
+
+
+def _topo_arcs(topo):
+    """The TopoJSON arcs as lists of [lng, lat]: undo the quantisation (delta coding, scale, translate)."""
+    tr = topo.get("transform")
+    (sx, sy), (tx, ty) = (tr["scale"], tr["translate"]) if tr else ((1, 1), (0, 0))
+    arcs = []
+    for arc in topo.get("arcs") or []:
+        x = y = 0
+        pts = []
+        for p in arc:
+            x, y = (x + p[0], y + p[1]) if tr else (p[0], p[1])
+            pts.append([round(x * sx + tx, 4), round(y * sy + ty, 4)])
+        arcs.append(pts)
+    return arcs
+
+
+def _topo_ring(arcs, ids):
+    """A ring from its arc indexes (a negative index is the arc ~i walked backwards); arcs share their end points."""
+    ring = []
+    for i in ids:
+        pts = arcs[i] if i >= 0 else arcs[~i][::-1]
+        ring += pts[1:] if ring else pts
+    return ring
+
+
+def _topo_geometry(arcs, g):
+    if g.get("type") == "Polygon":
+        return {"type": "Polygon", "coordinates": [_topo_ring(arcs, r) for r in g["arcs"]]}
+    if g.get("type") == "MultiPolygon":
+        return {"type": "MultiPolygon", "coordinates": [[_topo_ring(arcs, r) for r in poly] for poly in g["arcs"]]}
+    return None
+
+
+def _geometry_box(geom):
+    polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+    pts = [p for poly in polys for ring in poly for p in ring]
+    lngs, lats = [p[0] for p in pts], [p[1] for p in pts]
+    return {"south": min(lats), "west": min(lngs), "north": max(lats), "east": max(lngs)}
+
+
+def parse_dpc(topo, valid, bulletin_id):
+    """One DPC bulletin map (TopoJSON, one day) -> weather_alerts items: zones at yellow alert or worse.
+
+    `valid` is the date the map is for, in Italy. Raises ValueError when the map has no zones at all
+    (a format change must be loud: a green day still lists every zone).
+    """
+    zones = [g for obj in (topo or {}).get("objects", {}).values() for g in obj.get("geometries") or []]
+    if not zones:
+        raise ValueError(f"DPC bulletin {bulletin_id}: no zones in the map")
+    arcs = _topo_arcs(topo)
+    rome = ZoneInfo("Europe/Rome")  # here, not at import: a missing tz database must not take INGV down with it
+    onset = datetime.combine(valid, time(0), tzinfo=rome)
+    expires = datetime.combine(valid + timedelta(days=1), time(0), tzinfo=rome)
+    out = []
+    for g in zones:
+        props = g.get("properties") or {}
+        levels = {name: _dpc_level(props.get(key)) for key, name in _DPC_RISKS}
+        top = max(levels.values())
+        if top < 2:
+            continue
+        try:
+            geom = _topo_geometry(arcs, g)
+            box = _geometry_box(geom) if geom else None
+        except (IndexError, KeyError, TypeError, ValueError):
+            box = None
+        name = str(props.get("Nome zona") or "")
+        if box is None:
+            logger.warning("DPC bulletin %s: zone %r has no usable border, skipped", bulletin_id, name)
+            continue
+        risks = [r for r, lv in levels.items() if lv == top]
+        event = f"Allerta {_DPC_COLOUR[top]}: {', '.join(risks)}"
+        towns = props.get("Comuni")
+        towns = ", ".join(map(str, towns)) if isinstance(towns, list) else str(towns or "")
+        per_risk = "; ".join(f"{r} {_DPC_COLOUR[lv]}" for r, lv in levels.items() if lv > 1)
+        out.append(
+            {
+                "id": f"dpc-{valid:%Y%m%d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}",
+                "event": event,
+                "severity": _DPC_SEVERITY[top],
+                "certainty": "",
+                "urgency": "",
+                "headline": f"{event} (zona {name})",
+                "description": f"Protezione Civile, {valid:%Y-%m-%d}, zona {name}. {per_risk}. Comuni: {towns}"[:300],
+                "sender": "Dipartimento della Protezione Civile",
+                "onset": onset.isoformat(),
+                "expires": expires.isoformat(),
+                "level": top,
+                "kind": ", ".join(risks),
+                "area": name,
+                "country": "IT",
+                # shortcut: the box centre can fall outside a bent zone; the map draws the real border
+                "lat": round((box["south"] + box["north"]) / 2, 4),
+                "lng": round((box["west"] + box["east"]) / 2, 4),
+                # shortcut: the box is bigger than a bent zone, so a place just outside can count as inside
+                "bounds": box,
+                "geometry": geom,
+                "source": DPC_SOURCE,
+            }
+        )
+    return out
+
+
 @with_retry(max_retries=1, base_delay=2)
 def fetch_ingv_earthquakes():
     """Fetch the last 24 h of INGV earthquakes (M >= INGV_MIN_MAG) into the `earthquakes` layer."""
@@ -246,3 +372,60 @@ def fetch_meteoalarm_italy():
         latest_data["weather_alerts"] = other_items(latest_data.get("weather_alerts"), METEOALARM_SOURCE) + warnings
     _mark_fresh("weather_alerts")
     logger.info(f"MeteoAlarm Italy: {len(warnings)} warnings (yellow or worse)")
+
+
+_dpc = {"sha": None, "id": None, "alerts": []}  # last commit seen, last bulletin read, its alert items
+
+
+def _dpc_get(url):
+    """One GET on the DPC repo (raw file or GitHub API): the parsed JSON, ValueError when the answer is not a 200."""
+    response = fetch_with_curl(url, timeout=30, headers={"User-Agent": outbound_user_agent("dpc-bulletin")})
+    if response.status_code != 200:
+        raise ValueError(f"DPC bulletin: HTTP {response.status_code} for {url}")
+    return response.json()
+
+
+def _dpc_load():
+    """Read the newest bulletin into _dpc when the repo moved since the last look (one small call to know)."""
+    sha = _dpc_get(f"{DPC_API}/commits?per_page=1")[0]["sha"]
+    if sha == _dpc["sha"]:
+        return
+    ids = sorted(m.group(1) for e in _dpc_get(f"{DPC_API}/git/trees/master:files")["tree"] if (m := _DPC_INDEX.match(e["path"])))
+    if not ids:
+        raise ValueError("DPC bulletin: no bulletin in the repo listing")
+    if ids[-1] != _dpc["id"]:
+        bulletin_id = ids[-1]
+        index = _dpc_get(f"{DPC_RAW}{bulletin_id}.json")
+        first = datetime.strptime(bulletin_id[:8], "%Y%m%d").date()
+        alerts, maps = [], 0
+        for n, day in enumerate(("today", "tomorrow")):
+            url = str((index.get(day) or {}).get("topo_json") or "")
+            if not url.startswith(DPC_RAW):  # only the DPC repo is read, whatever the index says
+                logger.warning("DPC bulletin %s: no %s map in the index", bulletin_id, day)
+                continue
+            alerts += parse_dpc(_dpc_get(url), first + timedelta(days=n), bulletin_id)
+            maps += 1
+        if not maps:
+            raise ValueError(f"DPC bulletin {bulletin_id}: the index names no map")
+        _dpc.update(id=bulletin_id, alerts=alerts)
+    _dpc["sha"] = sha  # only after the bulletin is read: a half-published repo is looked at again
+
+
+@with_retry(max_retries=1, base_delay=2)
+def fetch_dpc_bulletin():
+    """Fetch the Protezione Civile alert zones (yellow or worse, today and tomorrow) into the `weather_alerts` layer."""
+    from services.fetchers._store import is_any_active
+
+    if not is_any_active("weather_alerts"):
+        return
+    try:
+        _dpc_load()
+    except (ConnectionError, TimeoutError, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as e:
+        logger.error(f"Error fetching the DPC bulletin: {e}")
+        return  # keep the last good items: the freshness stamp does not move
+    now = datetime.now(timezone.utc)
+    alerts = [a for a in _dpc["alerts"] if (_parse_time(a["expires"]) or now) > now]  # yesterday's "tomorrow" is today's
+    with _data_lock:
+        latest_data["weather_alerts"] = other_items(latest_data.get("weather_alerts"), DPC_SOURCE) + alerts
+    _mark_fresh("weather_alerts")
+    logger.info(f"DPC bulletin {_dpc['id']}: {len(alerts)} alert zones (yellow or worse)")

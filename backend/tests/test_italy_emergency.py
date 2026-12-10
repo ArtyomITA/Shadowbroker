@@ -1,8 +1,9 @@
-"""T37: Italian emergency feeds (INGV earthquakes, MeteoAlarm Italy), mocked: no network."""
+"""T37: Italian emergency feeds (INGV earthquakes, MeteoAlarm Italy, Protezione Civile bulletin), mocked: no network."""
 
 import inspect
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -468,3 +469,266 @@ def test_registry_credits_both_sources():
 
     ids = {a["id"]: a for a in API_REGISTRY}
     assert ids["ingv_earthquakes"]["env_key"] is None and ids["meteoalarm_italy"]["env_key"] is None
+
+
+# ---------------------------------------------------------------- Protezione Civile bulletin (T37 / punto 8)
+def _topo(transform=True):
+    """Two squares sharing one edge (zone A west, zone B east), a MultiPolygon of both, and two broken zones.
+
+    Quantised with scale 0.5 and translate (10, 40): A = lng 10-11, B = lng 11-12, lat 40-41. B walks the shared arc backwards.
+    """
+    props_a = {"Nome zona": "Zona A", "Comuni": ["Alfa", "Beta"], "Per rischio idrogeologico": "Moderata / ALLERTA ARANCIONE",
+               "Per rischio idraulico": "Ordinaria / ALLERTA GIALLA", "Per rischio temporali": "Assenza di fenomeni significativi prevedibili / NESSUNA ALLERTA"}
+    green = "Assenza di fenomeni significativi prevedibili / NESSUNA ALLERTA"
+    props_b = {"Nome zona": "Zona B", "Comuni": ["Gamma"], "Per rischio idrogeologico": green, "Per rischio idraulico": green, "Per rischio temporali": green}
+    props_c = {"Nome zona": "Zona C", "Comuni": [], "Per rischio idrogeologico": green, "Per rischio idraulico": green, "Per rischio temporali": "Elevata / ALLERTA ROSSA"}
+    yellow = dict(props_c, **{"Per rischio temporali": "Ordinaria / ALLERTA GIALLA"})
+    return {
+        "type": "Topology",
+        "transform": {"scale": [0.5, 0.5], "translate": [10, 40]},
+        "arcs": [
+            [[2, 0], [0, 2]],  # 0: shared edge (11,40) -> (11,41)
+            [[2, 2], [-2, 0], [0, -2], [2, 0]],  # 1: (11,41) round A's other sides to (11,40)
+            [[2, 0], [2, 0], [0, 2], [-2, 0]],  # 2: (11,40) round B's other sides to (11,41)
+        ],
+        "objects": {"zones": {"type": "GeometryCollection", "geometries": [
+            {"type": "Polygon", "arcs": [[0, 1]], "properties": props_a},
+            {"type": "Polygon", "arcs": [[-1, 2]], "properties": props_b},
+            {"type": "MultiPolygon", "arcs": [[[0, 1]], [[-1, 2]]], "properties": props_c},
+            {"type": "Point", "properties": dict(yellow, **{"Nome zona": "Zona D"})},
+            {"type": "Polygon", "arcs": [[9]], "properties": dict(yellow, **{"Nome zona": "Zona E"})},
+        ]}},
+    }
+
+
+VALID = datetime(2026, 12, 9).date()
+
+
+def test_dpc_level_reads_the_colour_word():
+    assert [ie._dpc_level(t) for t in (
+        "Elevata / ALLERTA ROSSA", "Moderata / ALLERTA ARANCIONE", "Ordinaria / ALLERTA GIALLA",
+        "Moderata per rischio idraulico / ALLERTA ARANCIONE", "Assenza di fenomeni significativi prevedibili / NESSUNA ALLERTA", "", None, 7,
+        "ALLERTA ARANCIONE, poi ALLERTA ROSSA",  # two colour words in one text: the worst one counts
+    )] == [4, 3, 2, 3, 1, 1, 1, 1, 4]
+
+
+def test_topojson_decode_shared_edge_and_reversed_arc():
+    topo = _topo()
+    arcs = ie._topo_arcs(topo)
+    assert arcs[0] == [[11.0, 40.0], [11.0, 41.0]]
+    geoms = topo["objects"]["zones"]["geometries"]
+    assert ie._topo_geometry(arcs, geoms[0])["coordinates"] == [[[11, 40], [11, 41], [10, 41], [10, 40], [11, 40]]]
+    assert ie._topo_geometry(arcs, geoms[1])["coordinates"] == [[[11, 41], [11, 40], [12, 40], [12, 41], [11, 41]]]
+    multi = ie._topo_geometry(arcs, geoms[2])
+    assert multi["type"] == "MultiPolygon" and len(multi["coordinates"]) == 2
+    assert ie._topo_geometry(arcs, geoms[3]) is None
+
+
+def test_topojson_without_transform_is_absolute():
+    topo = {"arcs": [[[10, 40], [11, 40], [11, 41], [10, 40]]], "objects": {}}
+    assert ie._topo_arcs(topo) == [[[10, 40], [11, 40], [11, 41], [10, 40]]]
+
+
+def test_parse_dpc_item_shape_and_only_alert_zones(caplog):
+    out = ie.parse_dpc(_topo(), VALID, "20261209_1412")
+    assert [o["id"] for o in out] == ["dpc-20261209-zona-a", "dpc-20261209-zona-c"]  # B is green; D and E have no border
+    a, c = out
+    assert a["event"] == "Allerta arancione: idrogeologico" and a["kind"] == "idrogeologico" and a["level"] == 3
+    assert a["severity"] == "Severe" and a["source"] == ie.DPC_SOURCE and a["country"] == "IT" and a["area"] == "Zona A"
+    assert a["headline"] == "Allerta arancione: idrogeologico (zona Zona A)"
+    assert a["description"] == "Protezione Civile, 2026-12-09, zona Zona A. idrogeologico arancione; idraulico gialla. Comuni: Alfa, Beta"
+    assert a["sender"] == "Dipartimento della Protezione Civile"
+    assert a["bounds"] == {"south": 40.0, "west": 10.0, "north": 41.0, "east": 11.0} and (a["lat"], a["lng"]) == (40.5, 10.5)
+    assert a["geometry"]["type"] == "Polygon" and a["geometry"]["coordinates"][0][0] == [11, 40]
+    assert (a["onset"], a["expires"]) == ("2026-12-09T00:00:00+01:00", "2026-12-10T00:00:00+01:00")
+    assert c["severity"] == "Extreme" and c["level"] == 4 and c["geometry"]["type"] == "MultiPolygon"
+    assert c["bounds"] == {"south": 40.0, "west": 10.0, "north": 41.0, "east": 12.0}
+    assert "Zona D" in caplog.text and "Zona E" in caplog.text  # the two broken zones are named, not silently dropped
+
+
+def test_parse_dpc_lists_every_risk_at_the_top_level_and_cuts_the_description():
+    topo = _topo()
+    zone = topo["objects"]["zones"]["geometries"][0]
+    zone["properties"].update({"Per rischio idraulico": "Moderata / ALLERTA ARANCIONE", "Comuni": [f"Comune{n}" for n in range(200)]})
+    a = ie.parse_dpc(topo, VALID, "x")[0]
+    assert a["kind"] == "idrogeologico, idraulico" and a["event"] == "Allerta arancione: idrogeologico, idraulico"
+    assert len(a["description"]) == 300 and a["description"].startswith("Protezione Civile, 2026-12-09, zona Zona A. idrogeologico arancione; idraulico arancione. Comuni: Comune0, ")
+
+
+def test_parse_dpc_expiry_follows_the_clock_change():
+    out = ie.parse_dpc(_topo(), datetime(2026, 3, 29).date(), "x")[0]  # Italy moves to summer time that night
+    assert (out["onset"], out["expires"]) == ("2026-03-29T00:00:00+01:00", "2026-03-30T00:00:00+02:00")
+
+
+def test_parse_dpc_green_day_is_empty_but_a_map_without_zones_is_an_error():
+    topo = _topo()
+    topo["objects"]["zones"]["geometries"] = topo["objects"]["zones"]["geometries"][1:2]
+    assert ie.parse_dpc(topo, VALID, "x") == []
+    for bad in (None, {}, {"objects": {}}, {"objects": {"z": {"geometries": []}}}):
+        with pytest.raises(ValueError):
+            ie.parse_dpc(bad, VALID, "x")
+
+
+def test_dpc_zone_is_found_from_inside_its_box_with_a_small_radius(layers):
+    latest_data["weather_alerts"] = ie.parse_dpc(_topo(), VALID, "x")
+    found = _near(40.9, 10.1, 5)["weather_alerts"]
+    assert [x["id"] for x in found] == ["dpc-20261209-zona-a", "dpc-20261209-zona-c"] and found[0]["distance_km"] == 0
+    assert _near(45.0, 9.0, 5) == {}
+
+
+# ---- fetcher (mocked network)
+TODAY = datetime.now(ZoneInfo("Europe/Rome")).date()
+BID = f"{TODAY:%Y%m%d}_1412"
+
+
+@pytest.fixture
+def dpc(monkeypatch, layers):
+    """A fake DPC repo behind fetch_with_curl: the calls made, the repo state to change, a clean module state."""
+    saved = dict(ie._dpc)
+    ie._dpc.update(sha=None, id=None, alerts=[])
+    repo = {"sha": "s1", "id": BID, "calls": [], "down": set(), "tomorrow": f"{ie.DPC_RAW}topojson/{BID}_tomorrow.json"}
+
+    def fake(url, timeout=30, headers=None):
+        repo["calls"].append(url)
+        repo["ua"] = (headers or {}).get("User-Agent", "")
+        if any(d in url for d in repo["down"]):
+            return _resp(404)
+        if url.endswith("/commits?per_page=1"):
+            return _resp(200, [{"sha": repo["sha"]}])
+        if url.endswith("/git/trees/master:files"):
+            return _resp(200, {"tree": [{"path": "20200101_1530.json"}, {"path": repo["id"] + ".json"}, {"path": "topojson"}, {"path": "Legenda BCR vert.jpg"}], "truncated": False})
+        if url == f"{ie.DPC_RAW}{repo['id']}.json":
+            return _resp(200, {"type": "first", "today": {"topo_json": f"{ie.DPC_RAW}topojson/{repo['id']}_today.json"}, "tomorrow": {"topo_json": repo["tomorrow"]}})
+        if url.startswith(ie.DPC_RAW + "topojson/"):
+            return _resp(200, _topo())
+        raise AssertionError(f"unexpected url {url}")
+
+    monkeypatch.setattr(ie, "fetch_with_curl", fake)
+    yield repo
+    ie._dpc.clear()
+    ie._dpc.update(saved)
+
+
+def _ids():
+    return [a["id"] for a in latest_data["weather_alerts"]]
+
+
+def test_dpc_fetch_reads_today_and_tomorrow_and_keeps_the_other_sources(dpc, layers):
+    latest_data["weather_alerts"] = [{"id": "nws-1", "event": "Tornado Warning"}, {"id": "meteoalarm-k", "source": "MeteoAlarm"}]
+    ie.fetch_dpc_bulletin()
+    tomorrow = TODAY + timedelta(days=1)
+    assert _ids() == ["nws-1", "meteoalarm-k", f"dpc-{TODAY:%Y%m%d}-zona-a", f"dpc-{TODAY:%Y%m%d}-zona-c", f"dpc-{tomorrow:%Y%m%d}-zona-a", f"dpc-{tomorrow:%Y%m%d}-zona-c"]
+    assert [u.rsplit("/", 1)[-1] for u in dpc["calls"]] == ["commits?per_page=1", "master:files", f"{BID}.json", f"{BID}_today.json", f"{BID}_tomorrow.json"]
+    assert "dpc-bulletin" in dpc["ua"] and layers == [("weather_alerts",)]
+
+
+def test_dpc_fetch_looks_at_the_maps_only_when_the_repo_moved(dpc, layers):
+    ie.fetch_dpc_bulletin()
+    before = _ids()
+    dpc["calls"].clear()
+    ie.fetch_dpc_bulletin()  # nothing new: one small call, same items, stamp still moves
+    assert [u.rsplit("/", 1)[-1] for u in dpc["calls"]] == ["commits?per_page=1"] and _ids() == before and len(layers) == 2
+    dpc["calls"].clear()
+    dpc["sha"] = "s2"  # a commit that is not a new bulletin (a preview picture): listing read, no map
+    ie.fetch_dpc_bulletin()
+    assert [u.rsplit("/", 1)[-1] for u in dpc["calls"]] == ["commits?per_page=1", "master:files"] and _ids() == before
+    dpc["calls"].clear()
+    dpc["id"], dpc["sha"] = f"{TODAY:%Y%m%d}_1600", "s3"  # a corrected bulletin: read again
+    ie.fetch_dpc_bulletin()
+    assert len(dpc["calls"]) == 5 and ie._dpc["id"] == f"{TODAY:%Y%m%d}_1600"
+
+
+def test_dpc_fetch_failure_keeps_the_layer_and_looks_again_next_time(dpc, layers):
+    before = [{"id": "dpc-old", "source": ie.DPC_SOURCE, "expires": "2999-01-01T00:00:00+00:00"}]
+    latest_data["weather_alerts"] = list(before)
+    for down in ("commits", "master:files", f"{BID}.json", f"{BID}_tomorrow.json"):
+        dpc["down"] = {down}
+        ie.fetch_dpc_bulletin()
+        assert latest_data["weather_alerts"] == before and layers == [] and ie._dpc["sha"] is None
+    dpc["down"] = set()
+    ie.fetch_dpc_bulletin()  # the half-published repo is complete now
+    assert len(latest_data["weather_alerts"]) == 4 and ie._dpc["sha"] == "s1" and layers == [("weather_alerts",)]
+
+
+def test_dpc_fetch_takes_the_newest_bulletin_whatever_the_listing_order(dpc, layers, monkeypatch):
+    real = ie.fetch_with_curl
+    tree = _resp(200, {"tree": [{"path": f"{BID}.json"}, {"path": "20200101_1530.json"}]})  # newest first
+    monkeypatch.setattr(ie, "fetch_with_curl", lambda url, **k: tree if url.endswith("/git/trees/master:files") else real(url, **k))
+    ie.fetch_dpc_bulletin()
+    assert ie._dpc["id"] == BID and len(_ids()) == 4
+
+
+def test_dpc_fetch_an_answer_that_is_not_a_200_is_refused_even_with_a_valid_body(dpc, layers, monkeypatch, caplog):
+    monkeypatch.setattr(ie, "fetch_with_curl", lambda url, **k: _resp(403, [{"sha": "s9"}]))
+    ie.fetch_dpc_bulletin()
+    assert "HTTP 403" in caplog.text and ie._dpc["sha"] is None and layers == []
+
+
+def test_dpc_fetch_ignores_a_map_outside_the_dpc_repo(dpc, layers):
+    dpc["tomorrow"] = "https://example.invalid/evil.json"
+    ie.fetch_dpc_bulletin()
+    assert not any("example.invalid" in u for u in dpc["calls"])
+    assert _ids() == [f"dpc-{TODAY:%Y%m%d}-zona-a", f"dpc-{TODAY:%Y%m%d}-zona-c"]
+
+
+def test_dpc_fetch_with_no_map_in_the_index_is_an_error(dpc, layers, monkeypatch):
+    real = ie.fetch_with_curl
+    monkeypatch.setattr(ie, "fetch_with_curl", lambda url, **k: _resp(200, {"today": {}}) if url.endswith(f"{BID}.json") else real(url, **k))
+    ie.fetch_dpc_bulletin()
+    assert latest_data["weather_alerts"] == [] and layers == [] and ie._dpc["id"] is None
+
+
+def test_dpc_fetch_drops_what_has_expired_without_a_new_bulletin(dpc, layers):
+    ie.fetch_dpc_bulletin()
+    for a in ie._dpc["alerts"]:
+        if a["id"].startswith(f"dpc-{TODAY:%Y%m%d}"):
+            a["expires"] = "2020-01-01T00:00:00+01:00"  # yesterday's map: tomorrow's date has come
+    ie.fetch_dpc_bulletin()
+    assert all(i.startswith(f"dpc-{(TODAY + timedelta(days=1)):%Y%m%d}") for i in _ids()) and len(_ids()) == 2
+
+
+def test_dpc_fetch_green_bulletin_clears_old_dpc_items_only(dpc, layers, monkeypatch):
+    latest_data["weather_alerts"] = [{"id": "nws-1"}, {"id": "dpc-old", "source": ie.DPC_SOURCE}]
+    monkeypatch.setattr(ie, "parse_dpc", lambda *a: [])
+    ie.fetch_dpc_bulletin()
+    assert _ids() == ["nws-1"] and layers == [("weather_alerts",)]
+
+
+def test_dpc_fetch_skipped_when_layer_off(monkeypatch, dpc):
+    monkeypatch.setattr("services.fetchers._store.is_any_active", lambda *a: False)
+    ie.fetch_dpc_bulletin()
+    assert dpc["calls"] == []
+
+
+def test_dpc_fetch_survives_a_payload_of_the_wrong_shape(dpc, layers, monkeypatch):
+    monkeypatch.setattr(ie, "fetch_with_curl", lambda *a, **k: _resp(200, ["not", "a", "dict"]))
+    ie.fetch_dpc_bulletin()
+    assert latest_data["weather_alerts"] == [] and layers == []
+
+
+def test_nws_refresh_keeps_dpc_items(monkeypatch, layers):
+    nws = {"features": [{"properties": {"id": "nws-2", "event": "Flood Warning", "severity": "Severe"}, "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}}]}
+    monkeypatch.setattr(earth_observation, "fetch_with_curl", lambda *a, **k: _resp(200, nws))
+    latest_data["weather_alerts"] = [{"id": "nws-old"}, {"id": "dpc-k", "source": ie.DPC_SOURCE}, {"id": "meteoalarm-k", "source": "MeteoAlarm"}]
+    earth_observation.fetch_weather_alerts()
+    assert _ids() == ["nws-2", "meteoalarm-k", "dpc-k"]
+    monkeypatch.setattr(earth_observation, "fetch_with_curl", lambda *a, **k: _resp(500))
+    earth_observation.fetch_weather_alerts()
+    assert _ids() == ["meteoalarm-k", "dpc-k"]
+
+
+def test_meteoalarm_refresh_keeps_dpc_items(monkeypatch, layers):
+    monkeypatch.setattr(ie, "fetch_with_curl", lambda *a, **k: _resp(200, {"warnings": [_warning("IT.9", expires=_future())]}))
+    latest_data["weather_alerts"] = [{"id": "dpc-k", "source": ie.DPC_SOURCE}]
+    ie.fetch_meteoalarm_italy()
+    assert _ids() == ["dpc-k", "meteoalarm-IT.9-lombardia"]
+
+
+def test_dpc_is_wired_in_the_scheduler_and_the_registry():
+    from services import data_fetcher
+    from services.api_settings import API_REGISTRY
+
+    src = inspect.getsource(data_fetcher)
+    assert 'fetch_dpc_bulletin, "fetch_dpc_bulletin"' in src and 'id="dpc_bulletin"' in src
+    entry = {a["id"]: a for a in API_REGISTRY}["dpc_bulletin"]
+    assert entry["env_key"] is None and "CC BY 4.0" in entry["description"] and "pcm-dpc" in entry["url"]

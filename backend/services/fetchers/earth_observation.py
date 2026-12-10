@@ -21,7 +21,7 @@ from services.network_utils import (
     outbound_user_agent,
 )
 from services.fetchers._store import latest_data, _data_lock, _mark_fresh
-from services.fetchers.italy_emergency import INGV_SOURCE, METEOALARM_SOURCE, merge_quakes, own_items
+from services.fetchers.italy_emergency import DPC_SOURCE, INGV_SOURCE, METEOALARM_SOURCE, merge_quakes, own_items
 from services.fetchers.nuforc_enrichment import enrich_sighting
 from services.fetchers.retry import with_retry
 
@@ -331,8 +331,9 @@ def fetch_weather_alerts():
     except (ConnectionError, TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
         logger.error(f"Error fetching weather alerts: {e}")
     with _data_lock:
-        # keep the MeteoAlarm items (fetch_meteoalarm_italy owns them)
-        latest_data["weather_alerts"] = alerts + own_items(latest_data.get("weather_alerts"), METEOALARM_SOURCE)
+        # keep the MeteoAlarm and DPC items (fetch_meteoalarm_italy and fetch_dpc_bulletin own them)
+        kept = latest_data.get("weather_alerts")
+        latest_data["weather_alerts"] = alerts + own_items(kept, METEOALARM_SOURCE) + own_items(kept, DPC_SOURCE)
     if alerts:
         _mark_fresh("weather_alerts")
 

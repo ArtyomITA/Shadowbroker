@@ -111,6 +111,15 @@ API_REGISTRY = [
         "required": False,
     },
     {
+        "id": "dpc_bulletin",
+        "env_key": None,
+        "name": "Protezione Civile alert bulletin (Italy)",
+        "description": "Dipartimento della Protezione Civile bulletin of hydrogeological, hydraulic and thunderstorm criticality (CC BY 4.0, read from the DPC GitHub repository): yellow, orange and red alert zones with their real borders, for today and tomorrow, in the weather alerts layer. No key required.",
+        "category": "Weather",
+        "url": "https://github.com/pcm-dpc/DPC-Bollettini-Criticita-Idrogeologica-Idraulica",
+        "required": False,
+    },
+    {
         "id": "firms_map_key",
         "env_key": "FIRMS_MAP_KEY",
         "name": "NASA FIRMS — MAP Key (optional)",

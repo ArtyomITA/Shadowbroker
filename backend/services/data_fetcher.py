@@ -64,7 +64,7 @@ from services.fetchers.earth_observation import (  # noqa: F401
     fetch_viirs_change_nodes,
     fetch_uap_sightings,
 )
-from services.fetchers.italy_emergency import fetch_ingv_earthquakes, fetch_meteoalarm_italy  # noqa: F401
+from services.fetchers.italy_emergency import fetch_dpc_bulletin, fetch_ingv_earthquakes, fetch_meteoalarm_italy  # noqa: F401
 from services.fetchers.infrastructure import (  # noqa: F401
     fetch_internet_outages,
     fetch_ripe_atlas_probes,
@@ -904,6 +904,18 @@ def start_scheduler():
         id="meteoalarm_italy",
         max_instances=1,
         misfire_grace_time=120,
+    )
+
+    # Protezione Civile alert zones (same layer, tagged source="Protezione Civile") — every 15 minutes:
+    # one small GitHub call to see whether the repo moved; the maps are read only when a new bulletin is out.
+    _scheduler.add_job(
+        lambda: _run_task_with_health(fetch_dpc_bulletin, "fetch_dpc_bulletin"),
+        "interval",
+        minutes=15,
+        next_run_time=datetime.utcnow() + timedelta(seconds=90),
+        id="dpc_bulletin",
+        max_instances=1,
+        misfire_grace_time=300,
     )
 
     # Road incidents, closures and work zones — every 5 minutes; the big
