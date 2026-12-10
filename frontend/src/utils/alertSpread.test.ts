@@ -146,6 +146,33 @@ describe('spreadAlertItems with a view (screen space)', () => {
     expect(q.x + q.w).toBeLessThanOrEqual(683);
   });
 
+  it('keeps the boxes in a free strip narrower than a full box and wraps the title there', () => {
+    // 683 px window, left column open, right column folded: 683 - 352 - 40 = 291 px free.
+    const strip = { left: 352, right: 40, top: 56, bottom: 132 };
+    const narrow = view({ width: 683, insets: strip });
+    const long = Array.from({ length: 3 }, (_, i) =>
+      alert(`Alert number ${i} with a long title that needs the whole box width and more`, 10, -60, 9 - i),
+    );
+    const out = spreadAlertItems([...long, alert('Short', 40, -60, 1)], 6, new Set(), narrow);
+    expect(out.length).toBe(4);
+    for (const o of out) {
+      const q = rectOf(o);
+      expect(q.x).toBeGreaterThanOrEqual(strip.left - 0.01);
+      expect(q.x + q.w).toBeLessThanOrEqual(683 - strip.right + 0.01);
+      expect(q.w).toBeLessThanOrEqual(291);
+      if (o.title === 'Short') expect(o.textMaxW).toBeUndefined();
+      else expect(o.textMaxW).toBe(q.w - 36);
+    }
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) expect(disjoint(rectOf(out[i]), rectOf(out[j]))).toBe(true);
+  });
+
+  it('does not cap the title width when the free rectangle is wide enough', () => {
+    const out = spreadAlertItems([alert('A long alert title that needs the whole box width and more', 10, 5)], 6, new Set(), view());
+    expect(out.length).toBe(1);
+    expect(out[0].textMaxW).toBeUndefined();
+  });
+
   it('shows nothing (and does not throw) when the canvas itself is smaller than a box', () => {
     const tiny = view({ width: 150, height: 100, insets: { left: 0, right: 0, top: 0, bottom: 0 } });
     expect(spreadAlertItems([alert('Too big', 10, 5)], 6, new Set(), tiny)).toEqual([]);

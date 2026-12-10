@@ -30,6 +30,8 @@ export interface SpreadAlertItem extends NewsArticle {
   cluster_count?: number;
   /** Box width in px (screen-space layout only). */
   boxW?: number;
+  /** Title width cap in px, set only when the free strip was narrower than a full box. */
+  textMaxW?: number;
   /** Alerts that did not fit on screen and are folded into this box. */
   hidden_count?: number;
 }
@@ -51,13 +53,18 @@ export interface AlertView {
  * title max 260 px wide, padding 8/20/8/12, border up to 3 px, min width 200,
  * header 14 px, footer 10 px when the box stands for a cluster).
  */
-export function estimateBox(n: { title?: string; cluster_count?: number }): { w: number; h: number } {
+export function estimateBox(
+  n: { title?: string; cluster_count?: number },
+  maxW = Infinity,
+): { w: number; h: number } {
   const titleLen = (n.title || '').length;
-  const textW = Math.min(260, titleLen * 7.3);
-  const lines = Math.max(1, Math.ceil((titleLen * 7.3) / 260));
+  // maxW (screen-space layout, narrow free strip): the title wraps in less than 260 px.
+  const textMax = Math.min(260, maxW - 36);
+  const textW = Math.min(textMax, titleLen * 7.3);
+  const lines = Math.max(1, Math.ceil((titleLen * 7.3) / textMax));
   const hasFooter = (n.cluster_count || 1) > 1;
   return {
-    w: Math.min(296, Math.max(200, 36 + textW)),
+    w: Math.min(maxW, 296, Math.max(200, 36 + textW)),
     h: 44 + lines * 17 + (hasFooter ? 17 : 0),
   };
 }
@@ -106,8 +113,10 @@ function placeInView(items: Placeable[], view: AlertView): SpreadAlertItem[] {
   const { width, height, insets } = view;
   const free = { l: insets.left, t: insets.top, r: width - insets.right, b: height - insets.bottom };
   // A window too narrow (or short) for the columns: use the whole span, the boxes
-  // then sit over the panels (the old behaviour) instead of vanishing.
-  if (free.r - free.l < 300) (free.l = 0), (free.r = width);
+  // then sit over the panels (the old behaviour) instead of vanishing. Below 300 px
+  // but not below the narrowest box (200 px) the boxes stay in the free strip and
+  // their titles wrap in it (T52 n.10, measured at 683 px with the left column open).
+  if (free.r - free.l < 200) (free.l = 0), (free.r = width);
   if (free.b - free.t < 120) (free.t = 0), (free.b = height);
   const maxBoxes = view.maxBoxes ?? Infinity;
   const placed: { item: Placeable; p: { x: number; y: number }; rect: Rect; hidden: number }[] = [];
@@ -118,7 +127,7 @@ function placeInView(items: Placeable[], view: AlertView): SpreadAlertItem[] {
     const p = view.project(item.coords);
     // A point outside the canvas has no visible marker: nothing to show for it.
     if (!(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height)) continue;
-    const { w, h } = estimateBox(item);
+    const { w, h } = estimateBox(item, free.r - free.l);
     let rect: Rect | null = null;
     if (placed.length < maxBoxes && w <= free.r - free.l && h <= free.b - free.t) {
       for (const [dx, dy] of CANDIDATES) {
@@ -162,6 +171,7 @@ function placeInView(items: Placeable[], view: AlertView): SpreadAlertItem[] {
       offsetY,
       boxW: rect.w,
       boxH: rect.h,
+      textMaxW: rect.w < estimateBox(item).w ? rect.w - 36 : undefined,
       hidden_count: hidden || undefined,
       alertKey: alertKeyOf(item),
       showLine: Math.hypot(offsetX, offsetY) > 5,

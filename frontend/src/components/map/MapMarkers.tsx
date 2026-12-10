@@ -488,7 +488,8 @@ export function ThreatMarkers({
                     color: '#fff',
                     fontSize: '12px',
                     marginTop: '4px',
-                    maxWidth: '260px',
+                    // narrow free strip (n.10): the layout gave this box less than its full width
+                    maxWidth: n.textMaxW ? `${n.textMaxW}px` : '260px',
                     lineHeight: '1.4',
                   }}
                 >

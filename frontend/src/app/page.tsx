@@ -127,13 +127,26 @@ function DashboardCore() {
   // Vergilius (T52 n.10): strips (px) the HUD covers over the map; the ALERT
   // boxes are laid out in the rectangle left free. left/right = the side
   // columns (w-80 + margins, w-[400px] + margins) or just their toggle tab;
-  // top = title bar, bottom = bottom group (bottom-11 + two rows) and ticker.
+  // top = title bar, bottom = the bottom group (bottom-11 + its measured height:
+  // two rows when wide, more when the window is narrow) over the ticker.
+  const [bottomInset, setBottomInset] = useState(132);
+  const bottomObserver = useRef<ResizeObserver | null>(null);
+  const bottomGroupRef = useCallback((el: HTMLDivElement | null) => {
+    bottomObserver.current?.disconnect();
+    bottomObserver.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    // offsetHeight, not the rect: the group slides in with a transform.
+    const measure = () => setBottomInset(44 + el.offsetHeight + 8);
+    bottomObserver.current = new ResizeObserver(measure);
+    bottomObserver.current.observe(el);
+    measure();
+  }, []);
   const alertInsets = useMemo(
     () =>
       uiVisible
-        ? { left: leftOpen ? 352 : 40, right: rightOpen ? 432 : 40, top: 56, bottom: 132 }
+        ? { left: leftOpen ? 352 : 40, right: rightOpen ? 432 : 40, top: 56, bottom: bottomInset }
         : { left: 0, right: 0, top: 0, bottom: 0 },
-    [uiVisible, leftOpen, rightOpen],
+    [uiVisible, leftOpen, rightOpen, bottomInset],
   );
   // Vergilius (T52 n.5): in a narrow window only one side column stays open.
   const [narrowWindow, setNarrowWindow] = useState(false);
@@ -1082,6 +1095,7 @@ function DashboardCore() {
             {/* BOTTOM CENTER COORDINATE / LOCATION BAR — hidden when fullscreen overlays are open */}
             {!(selectedEntity?.type === 'region_dossier' && regionDossier?.sentinel2) && selectedEntity?.type !== 'cctv' && selectedEntity?.type !== 'news' && (
               <motion.div
+                ref={bottomGroupRef}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 1, duration: 1 }}
