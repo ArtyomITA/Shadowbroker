@@ -1033,8 +1033,13 @@ function DashboardCore() {
                 /* Vergilius (difetto 23): la riga HUD in basso stava a 36px dal
                    fondo con z-[200], sotto il nastro delle quotazioni
                    (h-7, z-[8000]): bastava un pixel di sovrapposizione per
-                   sparirci dietro. Ora e' piu' alta e sopra il nastro. */
-                className="absolute bottom-11 left-1/2 -translate-x-1/2 z-[8100] pointer-events-auto flex flex-col items-center gap-2 hud-zone"
+                   sparirci dietro. Ora e' piu' alta e sopra il nastro.
+                   Difetto n.7 (T47): il contenitore e' largo come la barra delle
+                   coordinate e alto quanto le due righe, e con pointer-events-auto
+                   copriva la barra scala (MI, MEASURE) posta sotto lo stesso
+                   centro: il clic non arrivava ai pulsanti. Il contenitore ora non
+                   prende il clic; lo prendono solo LOCATE e la barra coordinate. */
+                className="absolute bottom-11 left-1/2 -translate-x-1/2 z-[8100] pointer-events-none flex flex-col items-center gap-2 hud-zone"
               >
                 {/* LOCATE BAR — search by coordinates or place name */}
                 <LocateBar
@@ -1043,7 +1048,7 @@ function DashboardCore() {
                 />
 
                 <div
-                  className="bg-[#0a0a0a]/90 border border-cyan-900/40 px-6 py-2 flex items-center gap-6 border-b-2 border-b-cyan-800 cursor-pointer backdrop-blur-sm"
+                  className="pointer-events-auto bg-[#0a0a0a]/90 border border-cyan-900/40 px-6 py-2 flex items-center gap-6 border-b-2 border-b-cyan-800 cursor-pointer backdrop-blur-sm"
                   onClick={cycleStyle}
                 >
                   {/* Coordinates */}

@@ -131,7 +131,7 @@ export function LocateBar({ onLocate, onOpenChange }: { onLocate: (lat: number, 
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 bg-[var(--bg-primary)]/80 border border-[var(--border-primary)] px-5 py-2 text-[11px] font-mono tracking-[0.15em] text-[var(--text-muted)] hover:text-cyan-400 hover:border-cyan-800 transition-colors"
+        className="pointer-events-auto flex items-center gap-2 bg-[var(--bg-primary)]/80 border border-[var(--border-primary)] px-5 py-2 text-[11px] font-mono tracking-[0.15em] text-[var(--text-muted)] hover:text-cyan-400 hover:border-cyan-800 transition-colors"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -153,7 +153,7 @@ export function LocateBar({ onLocate, onOpenChange }: { onLocate: (lat: number, 
   }
 
   return (
-    <div ref={containerRef} className="relative w-[520px]">
+    <div ref={containerRef} className="pointer-events-auto relative w-[520px]">
       <div className="flex items-center gap-2 bg-[var(--bg-primary)] border border-cyan-800/60 px-4 py-2.5 shadow-[0_0_20px_rgba(0,255,255,0.1)]">
         <svg
           xmlns="http://www.w3.org/2000/svg"
