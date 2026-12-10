@@ -353,7 +353,8 @@ export function ThreatMarkers({
             // verticale fra i fumetti la decide sempre `spreadAlertItems`.
             anchor="top"
             offset={[n.offsetX, n.offsetY]}
-            style={{ zIndex: 50 + score }}
+            // I punti Telegram OSINT stanno a 95: il riquadro ALERT deve stare sopra, non il contrario (pallini sul testo).
+            style={{ zIndex: 100 + score }}
             onClick={(e) => {
               e.originalEvent.stopPropagation();
               onEntityClick?.({ id: alertKey, type: 'news' });
