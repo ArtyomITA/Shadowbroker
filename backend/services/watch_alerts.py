@@ -35,8 +35,8 @@ NOT_COVERED = (
     "only alerts the watchdog raised and recorded: the newest 200 are kept in a small file of the backend data folder, older ones are "
     "gone (dropped counts how many left the ring before your cursor) | a watch fires at most once every 60 s and reports at most 10 to "
     "20 matches per alert: events in between are not separate alerts | per alert only `matches` entries are shown (default 5, max 20, "
-    "text fields cut to 200 characters): matches_omitted says how many more are stored | the latest full detail of each watch (up to "
-    "4000 characters) is in list_watches, field last_alert | this command only reads: it does not drain the push queue, the SSE or the "
+    "text fields cut to 200 characters): matches_omitted says how many more are stored | the latest detail of each watch is in list_watches, field last_alert "
+    "(whole up to 4000 characters, above that only a summary of the first 1000) | this command only reads: it does not drain the push queue, the SSE or the "
     "WebSocket channel, which work as before | no alerts here does NOT prove that nothing happened: check watchdog and watches"
 )
 
