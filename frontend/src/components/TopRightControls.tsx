@@ -1045,7 +1045,7 @@ export default function TopRightControls({
               onClick={closeTerminalLauncher}
               className="absolute inset-0 bg-black/70 backdrop-blur-[2px]"
             />
-            <div className="relative z-[1201] w-full max-w-[640px] border border-cyan-700/40 bg-[var(--bg-primary)]/96 backdrop-blur-sm shadow-[0_0_32px_rgba(0,255,255,0.12)]">
+            <div className="relative z-[1201] w-full max-w-[640px] max-h-[calc(100vh-2rem)] overflow-y-auto break-words border border-cyan-700/40 bg-[var(--bg-primary)]/96 backdrop-blur-sm shadow-[0_0_32px_rgba(0,255,255,0.12)]">
               <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-900/30">
                 <div>
                   <div className="text-[13px] font-mono tracking-[0.24em] text-cyan-300">
@@ -1091,7 +1091,10 @@ export default function TopRightControls({
                 <div className="border border-amber-500/20 bg-amber-950/10 px-4 py-3 text-[12px] font-mono text-amber-200/80 leading-[1.85]">
                   <div className="text-amber-300 tracking-[0.18em]">{t('terminal.wormholeCleanup')}</div>
                   <div className="mt-2">
-                    {t('terminal.cleanupDetail')}
+                    {t('terminal.cleanupDetail')}{' '}
+                    <span className="text-amber-100 font-bold">killwormhole.bat</span> (Windows) or{' '}
+                    <span className="text-amber-100 font-bold">killwormhole.sh</span> (macOS/Linux){' '}
+                    {t('terminal.cleanupFromRoot')}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
