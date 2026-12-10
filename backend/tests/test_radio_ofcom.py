@@ -4,6 +4,8 @@ Nessuna rete e nessun file vero: un CSV finto con l'intestazione vera (43 colonn
 import csv
 import json
 import os
+import threading
+import time
 
 import pytest
 
@@ -373,19 +375,43 @@ def test_the_licence_text_says_the_data_gov_uk_record_is_a_2017_snapshot():
     assert "2017" in item["licence"] and "2017" in item["licence_it"]
 
 
-def test_a_zone_read_over_its_time_is_said_not_cut_and_not_empty(folder, monkeypatch):
+def _hold_reader(module, monkeypatch):
+    """Il lettore del registro resta fermo finche' il test non apre il cancello; conta quante letture sono partite."""
+    gate, started, real = threading.Event(), [], module.read_zone
+
+    def held(*args, **kwargs):
+        started.append(1)
+        assert gate.wait(20), "il cancello non e' stato aperto"
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "read_zone", held)
+    return gate, started
+
+
+def _wait_background_idle():
+    end = time.monotonic() + 10
+    while rn._bg and time.monotonic() < end:
+        time.sleep(0.02)
+    assert not rn._bg
+
+
+def test_a_zone_read_over_its_time_goes_on_in_the_background_and_the_next_question_has_it(folder, monkeypatch):
     write_csv(folder, [line("100/1"), line("100/2", lat="51.5090")])
-    assert ask()["count"] == 2
     radio_ofcom._cache.clear()
-    monkeypatch.setattr(rn, "REGISTER_READ_S", -1.0)
+    gate, started = _hold_reader(radio_ofcom, monkeypatch)
+    monkeypatch.setattr(rn, "REGISTER_READ_S", 0.2)
     out = ask(radius=6)
     s = out["sources"][0]
     assert s["ok"] is False and s["reason"] == "timeout" and out["complete"] is False and out["count"] == 0
-    assert "INCOMPLETE" in out["note"] and "NOT empty" in s["note"] and "smaller radius" in s["note"]
+    assert "INCOMPLETE" in out["note"] and "NOT empty" in s["note"] and "in the background" in s["note"]
+    again_while_held = ask(radius=6)  # la stessa domanda mentre la lettura e' in corso si unisce a lei, non ne parte un'altra
+    assert again_while_held["complete"] is False and len(started) == 1
+    gate.set()
+    _wait_background_idle()
     monkeypatch.setattr(rn, "REGISTER_READ_S", 14.0)
     again = ask(radius=6)
-    assert again["complete"] is True and again["count"] == 2
-    assert radio_ofcom._cache  # solo la lettura finita entra nella cache
+    assert again["complete"] is True and again["count"] == 2  # la lettura finita in sottofondo risponde intera
+    assert radio_ofcom._cache  # la lettura finita in sottofondo e' nella cache del lettore, non buttata
 
 
 def test_a_scan_that_runs_over_its_time_in_the_middle_raises_and_caches_nothing(folder, monkeypatch):

@@ -22,7 +22,7 @@ import os
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, wait as futures_wait
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout, wait as futures_wait
 from datetime import datetime, timezone
 from typing import Any
 
@@ -42,6 +42,7 @@ DEFAULT_LIMIT, MAX_LIMIT = 20, 50
 OSM_ELEMENT_CAP = 300  # il tetto della query: se arriva a tanto la risposta dice che e' tagliata
 OVERPASS_SERVER_S, OVERPASS_CLIENT_S, RADIOID_CLIENT_S, NOMINATIM_CLIENT_S = 15, 20.0, 6.0, 6.0  # in parallelo: il caso peggiore sta sotto i 30 s del comando
 REGISTER_READ_S = 14.0  # il tetto della lettura dei registri su disco (ISED, Ofcom): il comando e' di classe 15000 ms; oltre, la fonte e' dichiarata non risposta, mai una zona vuota
+BG_READ_S = 120.0  # la lettura di un registro che non e' finita nel tetto del comando continua in sottofondo fino a qui, poi si ferma
 COMMAND_BUDGET_S = 25.0  # tetto di TUTTO il comando (il canale taglia a 30 s): oltre, la fonte ancora in corso e' dichiarata non risposta e il resto si consegna INCOMPLETE
 MAX_BYTES = 2_000_000  # un risultato piu' grosso e' un errore dichiarato, mai letto a meta'
 CACHE_TTL_S = 3600.0
@@ -141,6 +142,9 @@ _last_call: dict[str, float] = {}
 _cooldown: dict[str, float] = {}
 _busy = {"osm": threading.Lock(), "radioid": threading.Lock(), "nominatim": threading.Lock()}
 _state_lock = threading.Lock()
+_bg_lock = threading.Lock()
+_bg: dict[tuple, Any] = {}  # le letture di registro in corso per (lettore, file, zona): la stessa domanda si unisce, non ne parte un'altra
+_bg_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="radio-register")
 
 
 class SourceDown(Exception):
@@ -427,13 +431,38 @@ def _register_file(item_id: str, label: str, where: str):
     return path
 
 
+def _bg_read(key: tuple, module: Any, path: Any, lat: float, lng: float, radius_km: float, deadline: float) -> dict[str, Any]:
+    try:
+        return module.read_zone(path, lat, lng, radius_km, deadline)
+    finally:
+        with _bg_lock:  # prima che il risultato sia visibile: una domanda subito dopo trova la cache del lettore, non questo lavoro finito
+            _bg.pop(key, None)
+
+
+def _read_register(module: Any, path: Any, lat: float, lng: float, radius_km: float) -> dict[str, Any]:
+    """Il registro si legge in un filo a parte. Il comando aspetta REGISTER_READ_S; se non basta (zona densa, macchina sotto carico) la
+    lettura NON si butta: continua fino a BG_READ_S e finisce nella cache del lettore, cosi' la stessa domanda dopo un po' ha il dato.
+    Solleva ReadTooLong se non e' finita in tempo (o se il lettore stesso e' andato oltre)."""
+    key = (module.__name__, str(path), round(lat, 4), round(lng, 4), radius_km)
+    with _bg_lock:
+        job = _bg.get(key)
+        if job is None:
+            job = _bg[key] = _bg_pool.submit(_bg_read, key, module, path, lat, lng, radius_km, time.monotonic() + BG_READ_S)
+    try:
+        return job.result(timeout=REGISTER_READ_S)
+    except FutureTimeout:
+        if job.done():  # un TimeoutError del file: lo gestisce il chiamante come OSError
+            raise
+        raise radio_ised.ReadTooLong() from None
+
+
 def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The licences of the Ofcom register with a site in the zone, read from the file on disk (T45). No file: the source is down, said."""
     path = _register_file(OFCOM_ID, "Ofcom", "UK")
     try:
-        zone = radio_ofcom.read_zone(path, lat, lng, radius_km, time.monotonic() + REGISTER_READ_S)
+        zone = _read_register(radio_ofcom, path, lat, lng, radius_km)
     except radio_ised.ReadTooLong:
-        raise SourceDown("timeout", f"the Ofcom register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the zone is NOT empty, ask a smaller radius") from None
+        raise SourceDown("timeout", f"the Ofcom register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background, so the same question a minute later has the data; the zone is NOT empty, or ask a smaller radius") from None
     except OSError:
         raise SourceDown("unreadable", "the Ofcom register file could not be read") from None
     except ValueError as exc:
@@ -487,11 +516,11 @@ def _ised_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[
     """The licensees of the ISED register with a site in the zone, read through the index next to the file (T45). No file or no index yet: the source is down, said."""
     path = _register_file(ISED_ID, "ISED", "Canadian")
     try:
-        zone = radio_ised.read_zone(path, lat, lng, radius_km, time.monotonic() + REGISTER_READ_S)
+        zone = _read_register(radio_ised, path, lat, lng, radius_km)
     except radio_ised.IndexNotReady as exc:
         raise SourceDown(f"index_{exc.reason}", str(exc)) from None
     except radio_ised.ReadTooLong:
-        raise SourceDown("timeout", f"the ISED register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the zone is NOT empty, ask a smaller radius") from None
+        raise SourceDown("timeout", f"the ISED register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background, so the same question a minute later has the data; the zone is NOT empty, or ask a smaller radius") from None
     except OSError:
         raise SourceDown("unreadable", "the ISED register file could not be read") from None
     except ValueError as exc:

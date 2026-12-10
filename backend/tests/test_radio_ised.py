@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 import zipfile
 from contextlib import closing
 
@@ -458,17 +459,42 @@ def _slow_clock(module, monkeypatch):
     monkeypatch.setattr(module, "time", types.SimpleNamespace(monotonic=monotonic, strftime=real.strftime, gmtime=real.gmtime))
 
 
-def test_a_zone_read_over_its_time_is_said_not_cut_and_not_empty(folder, monkeypatch):
+def _hold_reader(module, monkeypatch):
+    """Il lettore del registro resta fermo finche' il test non apre il cancello; conta quante letture sono partite."""
+    gate, started, real = threading.Event(), [], module.read_zone
+
+    def held(*args, **kwargs):
+        started.append(1)
+        assert gate.wait(20), "il cancello non e' stato aperto"
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "read_zone", held)
+    return gate, started
+
+
+def _wait_background_idle():
+    end = time.monotonic() + 10
+    while rn._bg and time.monotonic() < end:
+        time.sleep(0.02)
+    assert not rn._bg
+
+
+def test_a_zone_read_over_its_time_goes_on_in_the_background_and_the_next_question_has_it(folder, monkeypatch):
     write_zip(folder, [line("100"), line("101", lat="43.6550")])
     ready()
-    monkeypatch.setattr(rn, "REGISTER_READ_S", -1.0)  # il tetto e' gia' passato quando la lettura comincia
+    gate, started = _hold_reader(radio_ised, monkeypatch)
+    monkeypatch.setattr(rn, "REGISTER_READ_S", 0.2)
     out = ask(radius=6)
     s = out["sources"][0]
     assert s["ok"] is False and s["reason"] == "timeout" and out["complete"] is False and out["count"] == 0
-    assert "INCOMPLETE" in out["note"] and "NOT empty" in s["note"] and "smaller radius" in s["note"]
+    assert "INCOMPLETE" in out["note"] and "NOT empty" in s["note"] and "in the background" in s["note"]
+    again_while_held = ask(radius=6)  # la stessa domanda mentre la lettura e' in corso si unisce a lei, non ne parte un'altra
+    assert again_while_held["complete"] is False and len(started) == 1
+    gate.set()
+    _wait_background_idle()
     monkeypatch.setattr(rn, "REGISTER_READ_S", 14.0)
     again = ask(radius=6)
-    assert again["complete"] is True and again["count"] == 2  # la stessa domanda con il tempo giusto risponde intera
+    assert again["complete"] is True and again["count"] == 2  # la lettura finita in sottofondo risponde intera
 
 
 def test_a_read_that_runs_over_its_time_in_the_middle_raises_and_returns_no_half_list(folder, monkeypatch):
