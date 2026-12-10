@@ -1449,7 +1449,9 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             limit=args.get("limit", 25),
         )
         topic = str(args.get("query", "") or args.get("topic", "") or "").strip()
-        news = search_news(query=topic, limit=10) if topic else {"results": [], "truncated": False}
+        # Vergilius: the newest rows first, each with its distance from the centre; news_limit (default 10, max 50) asks for more.
+        news = (search_news(query=topic, limit=args.get("news_limit", 10), recent_first=True, center=(float(lat), float(lng)))
+                if topic else {"results": [], "truncated": False})
         compact = _wants_compact(args)
         data = {
             "center": {"lat": float(lat), "lng": float(lng)},

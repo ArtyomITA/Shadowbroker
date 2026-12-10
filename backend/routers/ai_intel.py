@@ -1945,7 +1945,7 @@ async def agent_tool_manifest(request: Request):
                     "include_telegram": {"type": "boolean", "required": False, "description": "Include Telegram OSINT channel posts (default true)"},
                     "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields from each result and rounds lat/lng to 3 decimals. Response includes format: 'compressed_v1'."},
                 },
-                "returns": "{results: [{source_layer, title, summary, source, link, lat, lng, risk_score}], version: int, truncated: bool}. A result with source_layer 'gdelt' also has kind 'place': it is a place name hit by events (risk_score = event count), not a news article; real articles come from news, crowdthreat, liveuamap, frontlines and telegram_osint.",
+                "returns": "{results: [{source_layer, title, summary, source, link, lat, lng, risk_score, published?, origin?, place?, repeats?, also_in?, distance_km?}], version: int, truncated: bool, matched: int, by_layer?: {layer: n}}. A result with source_layer 'gdelt' also has kind 'place': it is a place name hit by events (risk_score = event count), not a news article, and carries headlines [{title, host, url}] (the ones about the query first), headlines_more, n_articles, n_sources, tone, goldstein, event_kind (CAMEO root of one event); real articles come from news (clusters and the articles inside them), crowdthreat, liveuamap, frontlines and telegram_osint. published is UTC: minutes for news and Telegram, the hour for liveuamap (from its link), the day for GDELT. origin is the original source of a liveuamap item; place is its region. Rows with the same title are one row: repeats counts the copies, also_in names the other layers. matched counts every match; when truncated, by_layer says where the rest is.",
             },
             {
                 "name": "entities_near",
@@ -2095,12 +2095,13 @@ async def agent_tool_manifest(request: Request):
                     "radius_km": {"type": "float", "required": False, "description": "Search radius in km (default 50)"},
                     "entity_types": {"type": "array", "required": False, "description": "Nearby entity layers/types to include, default aircraft and ships"},
                     "query": {"type": "string", "required": False, "description": "Optional topic/news keyword for the area brief"},
+                    "news_limit": {"type": "integer", "required": False, "description": "Max topic_news rows (default 10, max 50)"},
                     "limit": {"type": "integer", "required": False, "description": "Max nearby entities (default 25)"},
                     "context_limit": {"type": "integer", "required": False, "description": "Max records from each context layer (default 10)"},
                     "context": {"type": "boolean", "required": False, "description": "Set false to leave out context_layers: weather_alerts, earthquakes, internet_outages and sar_anomalies are world-wide, NOT filtered by the area, and they are most of the answer (default true)"},
                     "compact": {"type": "boolean", "required": False, "description": "If true, strips empty/None fields from nearby and topic_news, rounds lat/lng to 3 decimals, and drops available_layers, layer_versions and requested_layers from context_layers. Response includes format: 'compressed_v1'."},
                 },
-                "returns": "{center, radius_km, nearby, topic_news, context_layers (absent when context is false)}",
+                "returns": "{center, radius_km, nearby, topic_news, context_layers (absent when context is false)}. topic_news is the search_news result (see there) newest first, each row with distance_km from the centre when it has coordinates; GDELT places take at most a third of the slots; truncated/matched/by_layer say what is left (ask news_limit for more).",
             },
             {
                 "name": "osint_lookup",
@@ -3128,7 +3129,7 @@ async def api_capabilities(request: Request):
                     "description": "Active subnet scan — requires full access tier.",
                 },
                 "brief_area": {
-                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 50)", "entity_types": "list[str] (optional)", "query": "str (optional)", "limit": "int (default 25)", "context_limit": "int (default 10)"},
+                    "args": {"lat": "float", "lng": "float", "radius_km": "float (default 50)", "entity_types": "list[str] (optional)", "query": "str (optional)", "limit": "int (default 25)", "news_limit": "int (default 10)", "context_limit": "int (default 10)"},
                     "description": "One compact area brief: nearby aircraft/ships/entities, optional topic news, and selected context layers.",
                 },
                 "what_changed": {

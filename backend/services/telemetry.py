@@ -11,7 +11,9 @@ data that the fetchers have already processed.
 import math
 import re
 import threading
+from datetime import datetime, timezone
 from difflib import get_close_matches
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 from services.fetchers._store import (
@@ -1970,14 +1972,138 @@ def correlate_entity(
     }
 
 
+_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"),
+        1,
+    )
+}
+# liveuamap links read /en/2026/10-december-19-title: day, month and the hour (checked against the Liveuamap Telegram twin posts, UTC).
+_LIVEUAMAP_LINK_TIME = re.compile(r"/(\d{4})/(\d{1,2})-([a-z]+)-(\d{1,2})-")
+# CAMEO root codes (the first two digits of the GDELT event_code).
+_CAMEO_ROOT = {
+    "01": "statement", "02": "appeal", "03": "intent to cooperate", "04": "consult", "05": "diplomatic cooperation",
+    "06": "material cooperation", "07": "aid", "08": "yield", "09": "investigate", "10": "demand",
+    "11": "disapprove", "12": "reject", "13": "threaten", "14": "protest", "15": "force posture",
+    "16": "reduce relations", "17": "coerce", "18": "assault", "19": "fight", "20": "mass violence",
+}
+
+
+def _iso_utc(value: Any) -> str | None:
+    """A feed time as UTC text: 'YYYY-MM-DDTHH:MMZ' with a time, 'YYYY-MM-DD' with only a day, None if unreadable."""
+    if value in (None, "") or isinstance(value, bool):
+        return None
+    try:
+        if isinstance(value, (int, float)):
+            seconds = float(value) / 1000 if value > 1e11 else float(value)
+            return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        text = str(value).strip()
+        if re.fullmatch(r"\d{8}", text):
+            return f"{text[:4]}-{text[4:6]}-{text[6:]}"
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            return text
+        try:
+            moment = datetime.fromisoformat(text)
+        except ValueError:
+            moment = parsedate_to_datetime(text)
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    except (TypeError, ValueError, OverflowError, OSError, IndexError):
+        return None
+
+
+def _liveuamap_time(link: Any) -> str | None:
+    """The day and hour a liveuamap link carries (minutes unknown, written as :00)."""
+    found = _LIVEUAMAP_LINK_TIME.search(str(link or ""))
+    month = _MONTHS.get(found.group(3)) if found else None
+    if not found or not month:
+        return None
+    try:
+        day = datetime(int(found.group(1)), month, int(found.group(2)))
+    except ValueError:
+        return None
+    hour = int(found.group(4))
+    return f"{day:%Y-%m-%d}T{hour:02d}:00Z" if hour < 24 else f"{day:%Y-%m-%d}"
+
+
+def _host_path(url: Any) -> str:
+    text = re.sub(r"^[a-z]+://(www\.)?", "", str(url or "").strip(), flags=re.I)
+    return re.split(r"[?#]", text)[0].rstrip("/")[:80]
+
+
+def _url_host(url: Any) -> str:
+    return _host_path(url).split("/")[0].split(":")[0]
+
+
+def _title_key(title: Any) -> str:
+    """Same text, same key: lower case, links out, letters and digits only, first 80 (a relay cuts the text)."""
+    text = re.sub(r"https?://\S*", " ", str(title or "").lower())
+    return re.sub(r"\W+", "", text)[:80]
+
+
+def _event_kind(code: Any) -> str:
+    text = str(code or "").strip()
+    return _CAMEO_ROOT.get(text[:2] if len(text) >= 3 else text.zfill(2), "") if text else ""
+
+
+def _gdelt_headlines(props: dict[str, Any], query_norm: str, keep: int = 5) -> tuple[list[dict[str, str]], int]:
+    """Up to `keep` real headlines of a GDELT place (those about the query first) and how many more there are.
+
+    GDELT builds the headline from the link text, so a page without one gives a stub ("Articles", the host): those are left out."""
+    titles = props.get("_headlines_list") or []
+    urls = props.get("_urls_list") or []
+    rows: list[dict[str, str]] = []
+    keys: set[str] = set()
+    for index, title in enumerate(titles):
+        text = " ".join(str(title or "").split())
+        url = str(urls[index]) if index < len(urls) else ""
+        host = _url_host(url)
+        key = _title_key(text)
+        if len(text.split()) < 3 or text.lower() == host or key in keys:
+            continue
+        keys.add(key)
+        rows.append({"title": text, "host": host, "url": url})
+    rows.sort(key=lambda row: not _text_matches_query(query_norm, row["title"]))
+    return rows[:keep], max(0, len(rows) - keep)
+
+
+def _with(row: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    """Add the extra keys the feed really has (0 counts; None, empty text and empty lists are left out)."""
+    for key, value in extra.items():
+        if value is not None and value != "" and value != []:
+            row[key] = value
+    return row
+
+
+def _pick_recent(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """The newest `limit` rows; GDELT places (no article time, many per query) take at most a third of the slots unless the rest is short."""
+    places = sorted((r for r in rows if r.get("kind") == "place"), key=lambda r: -(_coerce_float(r.get("risk_score")) or 0))
+    rest = sorted((r for r in rows if r.get("kind") != "place"), key=lambda r: r.get("published") or "", reverse=True)
+    n_places = min(len(places), max(limit // 3, limit - len(rest)))
+    picked = rest[: limit - n_places] + places[:n_places]
+    picked.sort(key=lambda r: r.get("published") or "", reverse=True)
+    return picked
+
+
 def search_news(
     *,
     query: str,
     limit: int = 10,
     include_gdelt: bool = True,
     include_telegram: bool = True,
+    recent_first: bool = False,
+    center: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
-    """Search news and event layers server-side and return a compact result set."""
+    """Search news and event layers server-side and return a compact result set.
+
+    A row keeps its old keys and gains what its feed has: `published` (UTC; a day only for GDELT, the hour for liveuamap),
+    `origin` (the original source of a liveuamap item), `place`, and for a GDELT place `headlines`, `n_articles`, `n_sources`,
+    `tone`, `goldstein`, `event_kind`. Rows with the same title are one row (`repeats`, `also_in`). The news layer is searched
+    cluster by cluster AND article by article. `recent_first` (brief_area) returns the newest rows; `center` adds `distance_km`.
+    `matched` counts every match, `by_layer` (when cut) says where the rest is.
+    """
     query_norm = _norm_text(query)
     if not query_norm:
         return {"results": [], "version": get_data_version(), "truncated": False}
@@ -1986,36 +2112,59 @@ def search_news(
     if include_telegram:
         layer_keys.append("telegram_osint")
     snap = get_latest_data_subset_refs(*layer_keys)
-    out: list[dict[str, Any]] = []
     limit = _coerce_limit(limit, default=10, maximum=50)
+    rows: list[dict[str, Any]] = []
+    seen: dict[str, dict[str, Any]] = {}
 
-    for article in snap.get("news") or []:
-        if not isinstance(article, dict):
+    def add(row: dict[str, Any]) -> None:
+        if row.get("summary") and _norm_text(row["summary"]) == _norm_text(row.get("title")):
+            row["summary"] = ""  # the same text twice costs characters and says nothing more
+        base = _title_key(row.get("title"))
+        key = f"{'place' if row.get('kind') == 'place' else 'row'}:{base}" if base else ""
+        kept = seen.get(key) if key else None
+        if kept is None:
+            rows.append(row)
+            if key:
+                seen[key] = row
+            return
+        kept["repeats"] = kept.get("repeats", 1) + 1
+        if not kept.get("summary") and row.get("summary") and _norm_text(row["summary"]) != _norm_text(kept.get("title")):
+            kept["summary"] = row["summary"]  # the copy has the text the first one lacks
+        if row["source_layer"] != kept["source_layer"] and row["source_layer"] not in kept.setdefault("also_in", []):
+            kept["also_in"].append(row["source_layer"])
+
+    for cluster in snap.get("news") or []:
+        if not isinstance(cluster, dict):
             continue
-        text = " ".join(
-            (
-                _norm_text(article.get("title")),
-                _norm_text(article.get("summary")),
-                _norm_text(article.get("description")),
-                _norm_text(article.get("source")),
+        own = _title_key(cluster.get("title"))
+        inner = [a for a in cluster.get("articles") or [] if isinstance(a, dict) and _title_key(a.get("title")) != own]
+        for article in [cluster, *inner]:
+            text = " ".join(
+                (
+                    _norm_text(article.get("title")),
+                    _norm_text(article.get("summary")),
+                    _norm_text(article.get("description")),
+                    _norm_text(article.get("source")),
+                )
             )
-        )
-        if not _text_matches_query(query_norm, text):
-            continue
-        out.append(
-            {
-                "source_layer": "news",
-                "title": article.get("title") or "",
-                "summary": article.get("summary") or article.get("description") or "",
-                "source": article.get("source") or "",
-                "link": article.get("link") or article.get("url") or "",
-                "lat": article.get("lat"),
-                "lng": article.get("lng"),
-                "risk_score": article.get("risk_score"),
-            }
-        )
-        if len(out) >= limit:
-            return {"results": out, "version": get_data_version(), "truncated": True}
+            if not _text_matches_query(query_norm, text):
+                continue
+            lat, lng = _extract_coords(article)
+            add(
+                _with(
+                    {
+                        "source_layer": "news",
+                        "title": article.get("title") or "",
+                        "summary": article.get("summary") or article.get("description") or "",
+                        "source": article.get("source") or "",
+                        "link": article.get("link") or article.get("url") or "",
+                        "lat": lat,
+                        "lng": lng,
+                        "risk_score": article.get("risk_score"),
+                    },
+                    published=_iso_utc(article.get("published")),
+                )
+            )
 
     if include_gdelt:
         for event in snap.get("gdelt") or []:
@@ -2035,21 +2184,31 @@ def search_news(
             geometry = event.get("geometry")
             if isinstance(geometry, dict):
                 coords = geometry.get("coordinates") or []
-            out.append(
-                {
-                    "source_layer": "gdelt",
-                    "kind": "place",  # Vergilius: GDELT rows are place names with an event count, not articles
-                    "title": props.get("title") or props.get("name") or "",
-                    "summary": "",
-                    "source": "GDELT",
-                    "link": props.get("sourceurl") or "",
-                    "lat": coords[1] if len(coords) >= 2 else None,
-                    "lng": coords[0] if len(coords) >= 2 else None,
-                    "risk_score": props.get("count"),
-                }
+            headlines, more = _gdelt_headlines(props, query_norm)
+            snippet = next((str(s) for s in props.get("_snippets_list") or [] if s), "")
+            add(
+                _with(
+                    {
+                        "source_layer": "gdelt",
+                        "kind": "place",  # Vergilius: GDELT rows are place names with an event count, not articles
+                        "title": props.get("title") or props.get("name") or "",
+                        "summary": snippet,
+                        "source": "GDELT",
+                        "link": props.get("sourceurl") or "",
+                        "lat": coords[1] if len(coords) >= 2 else None,
+                        "lng": coords[0] if len(coords) >= 2 else None,
+                        "risk_score": props.get("count"),
+                    },
+                    published=_iso_utc(props.get("event_date")),
+                    n_articles=props.get("num_articles"),
+                    n_sources=props.get("num_sources"),
+                    tone=props.get("avg_tone"),
+                    goldstein=props.get("goldstein"),
+                    event_kind=_event_kind(props.get("event_code")),
+                    headlines=headlines,
+                    headlines_more=more or None,
+                )
             )
-            if len(out) >= limit:
-                return {"results": out, "version": get_data_version(), "truncated": True}
 
     for event in snap.get("crowdthreat") or []:
         if not isinstance(event, dict):
@@ -2066,20 +2225,21 @@ def search_news(
         )
         if not _text_matches_query(query_norm, text):
             continue
-        out.append(
-            {
-                "source_layer": "crowdthreat",
-                "title": event.get("title") or "",
-                "summary": event.get("summary") or event.get("description") or "",
-                "source": event.get("category") or "CrowdThreat",
-                "link": event.get("link") or event.get("url") or "",
-                "lat": event.get("lat") or event.get("latitude"),
-                "lng": event.get("lng") or event.get("lon") or event.get("longitude"),
-                "risk_score": event.get("risk_score") or event.get("severity") or event.get("score"),
-            }
+        add(
+            _with(
+                {
+                    "source_layer": "crowdthreat",
+                    "title": event.get("title") or "",
+                    "summary": event.get("summary") or event.get("description") or "",
+                    "source": event.get("category") or "CrowdThreat",
+                    "link": event.get("link") or event.get("url") or "",
+                    "lat": event.get("lat") or event.get("latitude"),
+                    "lng": event.get("lng") or event.get("lon") or event.get("longitude"),
+                    "risk_score": event.get("risk_score") or event.get("severity") or event.get("score"),
+                },
+                published=_iso_utc(_first_present(event, ("published", "timestamp", "created_at", "date", "time"))),
+            )
         )
-        if len(out) >= limit:
-            return {"results": out, "version": get_data_version(), "truncated": True}
 
     for layer in ("liveuamap", "frontlines"):
         for event in snap.get(layer) or []:
@@ -2097,20 +2257,25 @@ def search_news(
             if not _text_matches_query(query_norm, text):
                 continue
             lat, lng = _extract_coords(event)
-            out.append(
-                {
-                    "source_layer": layer,
-                    "title": event.get("title") or event.get("name") or "",
-                    "summary": event.get("description") or "",
-                    "source": event.get("category") or layer,
-                    "link": event.get("link") or event.get("url") or "",
-                    "lat": lat,
-                    "lng": lng,
-                    "risk_score": event.get("severity") or event.get("score"),
-                }
+            link = event.get("link") or event.get("url") or ""
+            origin = str(event.get("source") or "")
+            add(
+                _with(
+                    {
+                        "source_layer": layer,
+                        "title": event.get("title") or event.get("name") or "",
+                        "summary": event.get("description") or "",
+                        "source": event.get("category") or layer,
+                        "link": link,
+                        "lat": lat,
+                        "lng": lng,
+                        "risk_score": event.get("severity") or event.get("score"),
+                    },
+                    published=_liveuamap_time(link) or _iso_utc(event.get("timestamp")),
+                    origin=_host_path(origin) if origin.startswith("http") else "",
+                    place=event.get("place") or event.get("region"),
+                )
             )
-            if len(out) >= limit:
-                return {"results": out, "version": get_data_version(), "truncated": True}
 
     if include_telegram:
         from services.telegram_osint_text import telegram_post_display_title, telegram_post_search_text
@@ -2122,24 +2287,42 @@ def search_news(
             if not _text_matches_query(query_norm, text):
                 continue
             lat, lng = _extract_coords(post)
-            out.append(
-                {
-                    "source_layer": "telegram_osint",
-                    "title": telegram_post_display_title(post),
-                    "summary": post.get("description_translated") or post.get("description") or "",
-                    "source": post.get("source") or post.get("channel") or "Telegram",
-                    "link": post.get("link") or "",
-                    "lat": lat,
-                    "lng": lng,
-                    "risk_score": post.get("risk_score"),
-                    "source_lang": post.get("source_lang"),
-                    "source_lang_label": post.get("source_lang_label"),
-                }
+            add(
+                _with(
+                    {
+                        "source_layer": "telegram_osint",
+                        "title": telegram_post_display_title(post),
+                        "summary": post.get("description_translated") or post.get("description") or "",
+                        "source": post.get("source") or post.get("channel") or "Telegram",
+                        "link": post.get("link") or "",
+                        "lat": lat,
+                        "lng": lng,
+                        "risk_score": post.get("risk_score"),
+                        "source_lang": post.get("source_lang"),
+                        "source_lang_label": post.get("source_lang_label"),
+                    },
+                    published=_iso_utc(post.get("published")),
+                )
             )
-            if len(out) >= limit:
-                return {"results": out, "version": get_data_version(), "truncated": True}
 
-    return {"results": out, "version": get_data_version(), "truncated": False}
+    out = _pick_recent(rows, limit) if recent_first else rows[:limit]
+    if center is not None:
+        for row in out:
+            lat, lng = _coerce_float(row.get("lat")), _coerce_float(row.get("lng"))
+            if lat is not None and lng is not None:
+                row["distance_km"] = round(_haversine_km(center[0], center[1], lat, lng), 1)
+    result: dict[str, Any] = {
+        "results": out,
+        "version": get_data_version(),
+        "truncated": len(rows) > len(out),
+        "matched": len(rows),
+    }
+    if result["truncated"]:
+        by_layer: dict[str, int] = {}
+        for row in rows:
+            by_layer[row["source_layer"]] = by_layer.get(row["source_layer"], 0) + 1
+        result["by_layer"] = by_layer
+    return result
 
 
 def search_telemetry(
