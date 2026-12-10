@@ -59,6 +59,7 @@ import {
   type CompanionStatus,
 } from '@/lib/desktopCompanion';
 import React, { useState, useEffect, useCallback } from 'react';
+import { shortPath } from '@/utils/shortPath';
 import { motion, AnimatePresence } from '@/lib/motion';
 import {
   Settings,
@@ -280,6 +281,8 @@ const SettingsPanel = React.memo(function SettingsPanel({
   onClose: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<Tab>('api-keys');
+  // n.17: i percorsi locali dei file chiavi si mostrano accorciati finche' l'operatore non chiede quello intero.
+  const [showFullPaths, setShowFullPaths] = useState(false);
 
   // Native desktop bypass: when the native IPC bridge is present, protected
   // settings are authenticated through Rust-side admin-key ownership. The
@@ -2321,7 +2324,9 @@ const SettingsPanel = React.memo(function SettingsPanel({
                       <div>
                         <span className="text-cyan-500/70">local key store:</span>{' '}
                         <span className="text-cyan-300 break-all select-all">
-                          {envMeta.operator_keys_env_path || envMeta.env_path}
+                          {showFullPaths
+                            ? envMeta.operator_keys_env_path || envMeta.env_path
+                            : shortPath(envMeta.operator_keys_env_path || envMeta.env_path || '')}
                         </span>{' '}
                         {envMeta.operator_keys_env_path_exists || envMeta.env_path_exists ? (
                           <span className="text-green-400/80">[exists]</span>
@@ -2332,11 +2337,21 @@ const SettingsPanel = React.memo(function SettingsPanel({
                           <span className="text-red-400/90"> [NOT WRITABLE — edit by hand]</span>
                         )}
                       </div>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setShowFullPaths((v) => !v)}
+                          aria-pressed={showFullPaths}
+                          className="text-[11px] underline text-cyan-500/70 hover:text-cyan-300"
+                        >
+                          {showFullPaths ? 'hide full paths' : 'show full paths'}
+                        </button>
+                      </div>
                       {envMeta.env_example_path_exists && (
                         <div>
                           <span className="text-cyan-500/70">template:</span>{' '}
                           <span className="text-cyan-300/80 break-all select-all">
-                            {envMeta.env_example_path}
+                            {showFullPaths ? envMeta.env_example_path : shortPath(envMeta.env_example_path)}
                           </span>{' '}
                           <span className="text-[var(--text-muted)]">
                             (copy to .env and fill in your keys; comments above each entry list the registration URL)
