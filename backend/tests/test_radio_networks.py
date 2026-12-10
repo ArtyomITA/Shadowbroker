@@ -2,6 +2,8 @@
 `requests.get` e' finto, le risposte sono quelle vere (Overpass Berlino/Roma, RadioID, Nominatim) accorciate."""
 
 import json
+import threading
+import time
 
 import pytest
 import requests
@@ -283,6 +285,28 @@ def test_worst_case_fits_the_channel_timeout():
     osm = rn.MIN_GAP_S["osm"] + rn.OVERPASS_CLIENT_S
     radioid = rn.MIN_GAP_S["nominatim"] + rn.NOMINATIM_CLIENT_S + 2 * (rn.MIN_GAP_S["radioid"] + rn.RADIOID_CLIENT_S)
     assert max(osm, radioid) < COMMAND_TIMEOUT - 3  # le due fonti vanno in parallelo
+    assert rn.COMMAND_BUDGET_S <= COMMAND_TIMEOUT - 3  # il tetto vero: requests conta connessione e lettura a parte, la somma non basta
+
+
+def test_hung_source_does_not_hold_the_command(net, monkeypatch):
+    """RA12/RA13: una fonte che non finisce non puo' far scadere il comando (30 s): si consegna quello che c'e', INCOMPLETE."""
+    release = threading.Event()
+
+    def hung(*args):
+        release.wait(10)
+        return [], {"name": "osm", "ok": True, "elements": 0}
+
+    monkeypatch.setattr(rn, "_osm_networks", hung)
+    monkeypatch.setattr(rn, "COMMAND_BUDGET_S", 0.5)
+    start = time.perf_counter()
+    out = rn.networks_near(52.52, 13.405, 20)
+    took = time.perf_counter() - start
+    release.set()
+    assert took < 3.0
+    osm = next(s for s in out["sources"] if s["name"] == "osm")
+    assert osm["ok"] is False and osm["reason"] == "timeout" and "NOT empty" in osm["note"]
+    assert out["complete"] is False and "INCOMPLETE" in out["note"] and "osm did not answer" in out["note"]
+    assert any(n["source"] == "radioid" for n in out["networks"])  # RadioID aveva risposto: le sue righe ci sono
 
 
 def test_osm_query_cut_is_declared(net):

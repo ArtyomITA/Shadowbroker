@@ -22,7 +22,7 @@ import os
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait as futures_wait
 from datetime import datetime, timezone
 from typing import Any
 
@@ -42,6 +42,7 @@ DEFAULT_LIMIT, MAX_LIMIT = 20, 50
 OSM_ELEMENT_CAP = 300  # il tetto della query: se arriva a tanto la risposta dice che e' tagliata
 OVERPASS_SERVER_S, OVERPASS_CLIENT_S, RADIOID_CLIENT_S, NOMINATIM_CLIENT_S = 15, 20.0, 6.0, 6.0  # in parallelo: il caso peggiore sta sotto i 30 s del comando
 REGISTER_READ_S = 14.0  # il tetto della lettura dei registri su disco (ISED, Ofcom): il comando e' di classe 15000 ms; oltre, la fonte e' dichiarata non risposta, mai una zona vuota
+COMMAND_BUDGET_S = 25.0  # tetto di TUTTO il comando (il canale taglia a 30 s): oltre, la fonte ancora in corso e' dichiarata non risposta e il resto si consegna INCOMPLETE
 MAX_BYTES = 2_000_000  # un risultato piu' grosso e' un errore dichiarato, mai letto a meta'
 CACHE_TTL_S = 3600.0
 COOLDOWN_S = 60.0  # dopo un errore la fonte non si richiama per un minuto
@@ -548,16 +549,21 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         raise RuntimeError(f"radio_networks_near is off ({SOURCES_ENV} is empty): ask the operator to turn a source on")
 
     jobs = []
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    pool = ThreadPoolExecutor(max_workers=3)
+    try:
         if "osm" in names:
-            jobs.append(pool.submit(_run, "osm", _osm_networks, lat, lng, radius))
+            jobs.append(("osm", pool.submit(_run, "osm", _osm_networks, lat, lng, radius)))
         if "radioid" in names:
-            jobs.append(pool.submit(_run, "radioid", _radioid_networks, lat, lng))
+            jobs.append(("radioid", pool.submit(_run, "radioid", _radioid_networks, lat, lng)))
         if "ofcom" in names and _in_ofcom_box(lat, lng):
-            jobs.append(pool.submit(_run, "ofcom", _ofcom_networks, lat, lng, radius))
+            jobs.append(("ofcom", pool.submit(_run, "ofcom", _ofcom_networks, lat, lng, radius)))
         if "ised" in names and _in_canada_box(lat, lng):
-            jobs.append(pool.submit(_run, "ised", _ised_networks, lat, lng, radius))
-        results = [j.result() for j in jobs]
+            jobs.append(("ised", pool.submit(_run, "ised", _ised_networks, lat, lng, radius)))
+        done, _ = futures_wait([j for _, j in jobs], timeout=COMMAND_BUDGET_S)
+    finally:
+        pool.shutdown(wait=False)  # una fonte appesa non tiene fermo il comando: il suo filo finisce da solo (ogni lettura ha il suo timeout)
+    late = ([], {"ok": False, "reason": "timeout", "note": f"still reading after the {COMMAND_BUDGET_S:g} s the command has: the zone is NOT empty, try again later or ask a smaller radius"})
+    results = [job.result() if job in done else (late[0], {"name": name, **late[1]}) for name, job in jobs]
     _say_uk_only(results)
     rows = [row for part, _ in results for row in part]
     sources = [meta for _, meta in results]
