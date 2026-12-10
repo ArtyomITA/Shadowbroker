@@ -961,6 +961,9 @@ const MaplibreViewer = ({
           if (!map.hasImage(id)) map.addImage(id, img);
           delete pendingImages[id];
         };
+      } else if (!map.hasImage(id)) {
+        // A sprite name only the basemap style knows (e.g. "circle-11"): one transparent pixel, no console warning.
+        map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
       }
     });
 
