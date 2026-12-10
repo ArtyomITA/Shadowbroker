@@ -683,7 +683,9 @@ def _watchdog_loop():
             alerts = _evaluate_watches()
             if alerts:
                 from services.openclaw_channel import channel
+                from services.watch_alerts import record
                 for alert in alerts:
+                    record(alert)  # D8: prima del canale, cosi' una coda piena o un SSE assente non fanno perdere l'avviso
                     channel.push_task("alert", alert)
                     _push_ws_alert(alert)
                     logger.info("Watchdog alert pushed: %s", alert.get("alert", ""))

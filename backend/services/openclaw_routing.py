@@ -47,6 +47,7 @@ LATENCY_TIER_MS: dict[str, int] = {
     "mesh_near": 150,
     "mesh_channels": 100,
     "mesh_messages": 30,
+    "watch_alerts": 30,
     "brief_area": 30,
     "get_layer_slice": 50,
     "correlate_entity": 15,

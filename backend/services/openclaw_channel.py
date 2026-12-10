@@ -83,6 +83,7 @@ READ_COMMANDS = frozenset({
     "get_correlations",
     "channel_status",
     "list_watches",
+    "watch_alerts",
     "timemachine_list",
     "timemachine_config",
     "get_layers",
@@ -1634,6 +1635,15 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             result = mesh_messages(
                 limit=args.get("limit"), offset=args.get("offset"), region=args.get("region"), root=args.get("root"), channel=args.get("channel"),
             )
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        return {"ok": True, "data": result}
+
+    if cmd == "watch_alerts":
+        # D8: gli avvisi delle watch dopo un cursore; sola lettura, non svuota la coda dei task del canale
+        from services.watch_alerts import watch_alerts
+        try:
+            result = watch_alerts(since=args.get("since"), run_id=args.get("run_id"), limit=args.get("limit"), matches=args.get("matches"))
         except (TypeError, ValueError) as exc:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         return {"ok": True, "data": result}
