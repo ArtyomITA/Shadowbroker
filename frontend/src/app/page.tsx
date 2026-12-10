@@ -33,6 +33,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import OnboardingModal, { useOnboarding } from '@/components/OnboardingModal';
 import ChangelogModal, { markChangelogSeen, useChangelog } from '@/components/ChangelogModal';
 import StartupWarmupModal, { useStartupWarmupNotice } from '@/components/StartupWarmupModal';
+import { pickFirstRunModal } from '@/utils/firstRunModal';
 import type { ActiveLayers, KiwiSDR, Scanner, SelectedEntity } from '@/types/dashboard';
 import {
   getDefaultActiveLayers,
@@ -718,12 +719,21 @@ function DashboardCore() {
   const { showOnboarding, setShowOnboarding } = useOnboarding();
   const { showWarmupNotice, setShowWarmupNotice } = useStartupWarmupNotice();
   const { showChangelog, setShowChangelog } = useChangelog();
+  // n.18: una sola finestra di primo avvio per caricamento (vedi utils/firstRunModal.ts).
+  const [dismissedOne, setDismissedOne] = useState(false);
   // Vergilius (difetto 19): `window` solo dentro un effetto — durante il
   // rendering lato server non esiste.
   const [incorporato, setIncorporato] = useState(false);
   useEffect(() => {
     setIncorporato(window.self !== window.top);
   }, []);
+  const firstRunModal = pickFirstRunModal({
+    incorporato,
+    showOnboarding,
+    showWarmupNotice,
+    showChangelog,
+    dismissedOne,
+  });
 
   return (
     <>
@@ -1265,15 +1275,17 @@ function DashboardCore() {
             la dashboard non apre da sola le finestre di primo avvio (restano
             raggiungibili dai loro menu). A finestra intera: una alla volta,
             come gia' fa la catena qui sotto. */}
-        {!incorporato && showOnboarding && (
+        {firstRunModal === 'onboarding' && (
           <OnboardingModal
             onClose={() => {
               setShowOnboarding(false);
+              setDismissedOne(true);
               markChangelogSeen();
               setShowChangelog(false);
             }}
             onOpenSettings={() => {
               setShowOnboarding(false);
+              setDismissedOne(true);
               markChangelogSeen();
               setShowChangelog(false);
               setSettingsOpen(true);
@@ -1282,12 +1294,17 @@ function DashboardCore() {
         )}
 
         {/* FIRST-RUN WARMUP NOTICE — shows once after onboarding */}
-        {!incorporato && !showOnboarding && showWarmupNotice && (
-          <StartupWarmupModal onClose={() => setShowWarmupNotice(false)} />
+        {firstRunModal === 'warmup' && (
+          <StartupWarmupModal
+            onClose={() => {
+              setShowWarmupNotice(false);
+              setDismissedOne(true);
+            }}
+          />
         )}
 
         {/* v0.4 CHANGELOG MODAL — shows once per version after onboarding */}
-        {!incorporato && !showOnboarding && !showWarmupNotice && showChangelog && (
+        {firstRunModal === 'changelog' && (
           <ChangelogModal onClose={() => setShowChangelog(false)} />
         )}
 
