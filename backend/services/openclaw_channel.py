@@ -74,6 +74,9 @@ READ_COMMANDS = frozenset({
     "radio_band_plan",
     "radio_smeter",
     "radio_networks_near",
+    "mesh_near",
+    "mesh_channels",
+    "mesh_messages",
     "get_sigint_totals",
     "get_prediction_markets",
     "get_ai_pins",
@@ -1606,6 +1609,33 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             return {"ok": False, "detail": f"bad arguments: {exc}"}
         except RuntimeError as exc:  # spento (RADIO_NETWORKS_SOURCES vuoto)
             return {"ok": False, "detail": str(exc)}
+        return {"ok": True, "data": result}
+
+    if cmd == "mesh_near":
+        # T54: sola lettura della memoria (cache mappa + ponte se gia' acceso); mai invio, mai una connessione nuova
+        from services.mesh_read import mesh_near
+        lat = args.get("lat")
+        lng = args.get("lng")
+        if lat is None or lng is None:
+            return {"ok": False, "detail": "lat and lng required"}
+        try:
+            result = mesh_near(lat, lng, radius_km=args.get("radius_km"), limit=args.get("limit"), offset=args.get("offset"))
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        return {"ok": True, "data": result}
+
+    if cmd == "mesh_channels":
+        from services.mesh_read import mesh_channels
+        return {"ok": True, "data": mesh_channels()}
+
+    if cmd == "mesh_messages":
+        from services.mesh_read import mesh_messages
+        try:
+            result = mesh_messages(
+                limit=args.get("limit"), offset=args.get("offset"), region=args.get("region"), root=args.get("root"), channel=args.get("channel"),
+            )
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
         return {"ok": True, "data": result}
 
     if cmd == "osint_lookup":
