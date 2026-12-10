@@ -198,9 +198,12 @@ textarea:disabled {
   z-index: 8200;
 }
 
+/* n.11 (catalogo T47): a 1366 px il riquadro, largo al massimo 250 px, andava a capo in 6-7 righe e arrivava
+   a y 100, sopra NODE / TERMINAL / UPDATES (le colonne cominciano a y 96). Ora, dove c'e' posto (da 900 px in
+   su), puo' allargarsi fino a 720 px: il testo, uguale, sta in 2 righe e finisce sopra y 40. Sotto i 900 px
+   (finestra incorporata) resta il comportamento standard di MapLibre: un pulsante "i" che apre l'attribuzione. */
 .maplibregl-ctrl-attrib {
-  display: block !important;
-  max-width: clamp(150px, calc(100vw - 630px), 250px);
+  max-width: clamp(150px, calc(100vw - 630px), 720px);
   padding: 2px 6px !important;
   border: 1px solid rgba(120, 200, 220, 0.18);
   border-radius: 3px;
@@ -210,8 +213,14 @@ textarea:disabled {
   line-height: 1.4 !important;
 }
 
-.maplibregl-ctrl-attrib-inner {
-  display: inline !important;
+@media (min-width: 900px) {
+  .maplibregl-ctrl-attrib {
+    display: block !important;
+  }
+
+  .maplibregl-ctrl-attrib-inner {
+    display: inline !important;
+  }
 }
 
 .maplibregl-ctrl-attrib a {
