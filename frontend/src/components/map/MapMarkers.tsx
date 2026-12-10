@@ -430,24 +430,47 @@ export function ThreatMarkers({
                   className="absolute inset-0 border border-current rounded opacity-50"
                   style={{ color: riskColor, zIndex: -1 }}
                 ></div>
+                {n.hidden_count ? (
+                  // Vergilius (T52 n.10): alerts that did not fit on screen are folded
+                  // into this box (absolute: it does not change the box size).
+                  <div
+                    title={`${n.hidden_count} more alert${n.hidden_count > 1 ? 's' : ''} here, folded into this one: zoom in to see them`}
+                    style={{
+                      position: 'absolute',
+                      top: '-9px',
+                      left: '-9px',
+                      padding: '1px 6px',
+                      borderRadius: '8px',
+                      background: riskColor,
+                      color: '#000',
+                      fontSize: '10px',
+                      fontWeight: 'bold',
+                      lineHeight: '14px',
+                      zIndex: 20,
+                    }}
+                  >
+                    +{n.hidden_count} MORE
+                  </div>
+                ) : null}
                 {onDismiss && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       onDismiss(alertKey);
                     }}
+                    aria-label="Dismiss alert"
                     style={{
                       position: 'absolute',
-                      top: '4px',
-                      right: '6px',
+                      top: '2px',
+                      right: '2px',
                       background: 'transparent',
                       border: 'none',
                       cursor: 'pointer',
                       color: riskColor,
-                      fontSize: '16px',
+                      fontSize: '18px',
                       fontWeight: 'bold',
                       lineHeight: 1,
-                      padding: '0 2px',
+                      padding: '2px 4px',
                       opacity: 0.7,
                       zIndex: 20,
                     }}

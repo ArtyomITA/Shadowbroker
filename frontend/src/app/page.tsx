@@ -121,6 +121,17 @@ function DashboardCore() {
   const [uiVisible, setUiVisible] = useState(true);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
+  // Vergilius (T52 n.10): strips (px) the HUD covers over the map; the ALERT
+  // boxes are laid out in the rectangle left free. left/right = the side
+  // columns (w-80 + margins, w-[400px] + margins) or just their toggle tab;
+  // top = title bar, bottom = bottom group (bottom-11 + two rows) and ticker.
+  const alertInsets = useMemo(
+    () =>
+      uiVisible
+        ? { left: leftOpen ? 352 : 40, right: rightOpen ? 432 : 40, top: 56, bottom: 132 }
+        : { left: 0, right: 0, top: 0, bottom: 0 },
+    [uiVisible, leftOpen, rightOpen],
+  );
   const [tickerOpen, setTickerOpen] = useState(true);
   // True once the user has explicitly toggled the ticker (button or
   // shortcut) or carried a "closed" preference from a previous session.
@@ -744,6 +755,7 @@ function DashboardCore() {
               setSarAoiEditorOpen(true);
             }}
             sarAoiListVersion={sarAoiListVersion}
+            alertInsets={alertInsets}
           />
         </ErrorBoundary>
 

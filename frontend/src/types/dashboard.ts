@@ -1398,4 +1398,6 @@ export interface MaplibreViewerProps {
   onSarAoiDropped?: (coords: { lat: number; lng: number }) => void;
   /** Incremented when the AOI list is modified — triggers immediate re-fetch. */
   sarAoiListVersion?: number;
+  /** Vergilius (T52 n.10): strips (px) the HUD panels cover; ALERT boxes stay out of them. */
+  alertInsets?: { left: number; right: number; top: number; bottom: number };
 }

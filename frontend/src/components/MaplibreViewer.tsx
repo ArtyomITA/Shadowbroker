@@ -424,6 +424,7 @@ const MaplibreViewer = ({
   sarAoiDropMode,
   onSarAoiDropped,
   sarAoiListVersion,
+  alertInsets,
 }: Omit<MaplibreViewerProps, 'data'>) => {
   const coreData = useDataKeys([
     'tracked_flights',
@@ -464,6 +465,9 @@ const MaplibreViewer = ({
   const viewStateRef = useRef<ViewState>(initialViewState);
   const [mapZoom, setMapZoom] = useState(initialViewState.zoom);
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
+  // Counts the end of every map move (pan, zoom, fly, resize): the ALERT boxes
+  // are laid out in screen space and are laid out again after each one.
+  const [viewTick, setViewTick] = useState(0);
   const [viirsResolvedTileTemplate, setViirsResolvedTileTemplate] = useState<string | null>(null);
   const [isMapInteracting, setIsMapInteracting] = useState(false);
 
@@ -1737,8 +1741,21 @@ const MaplibreViewer = ({
     // at high zoom show more. Prevents map clutter with dozens of boxes.
     const maxAlerts = mapZoom < 4 ? 6 : mapZoom < 6 ? 10 : 16;
     const sorted = [...data.news].sort((a, b) => (b.risk_score || 0) - (a.risk_score || 0));
-    return spreadAlertItems(sorted.slice(0, maxAlerts), mapZoom, dismissedAlerts);
-  }, [data?.news, mapZoom, dismissedAlerts]);
+    const map = mapReady ? mapRef.current?.getMap() : undefined;
+    // Before the map can project: the old geographic spread (top alerts only).
+    if (!map) return spreadAlertItems(sorted.slice(0, maxAlerts), mapZoom, dismissedAlerts);
+    // Vergilius (T52 n.10): screen-space layout inside the free rectangle. The
+    // cap `maxAlerts` now counts boxes SHOWN: the ones on screen that do not
+    // fit are folded into the nearest box as a "+N MORE" badge, not dropped.
+    const canvas = map.getContainer();
+    return spreadAlertItems(sorted.slice(0, 60), mapZoom, dismissedAlerts, {
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      insets: alertInsets ?? { left: 0, right: 0, top: 0, bottom: 0 },
+      project: ([lat, lng]) => map.project([lng, lat]),
+      maxBoxes: maxAlerts,
+    });
+  }, [data?.news, mapZoom, dismissedAlerts, mapReady, viewTick, alertInsets]);
 
   const uavGeoJSON = useMemo(
     () => (activeLayers.military ? buildUavGeoJSON(data?.uavs, inView) : null),
@@ -1974,6 +1991,7 @@ const MaplibreViewer = ({
           setMapZoom((prevZoom) =>
             Math.abs(prevZoom - currentViewState.zoom) > 0.01 ? currentViewState.zoom : prevZoom,
           );
+          setViewTick((n) => n + 1);
           onViewStateChange?.({
             zoom: currentViewState.zoom,
             latitude: currentViewState.latitude,

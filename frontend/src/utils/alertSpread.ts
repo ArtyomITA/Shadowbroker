@@ -5,6 +5,13 @@
  *
  * At very low zoom (< 3.5), applies geospatial clustering to merge
  * nearby alerts into single cluster badges before running spread.
+ *
+ * Vergilius (T52 n.10): when the caller passes a `view` (the map's screen
+ * size, the strips the HUD panels cover and a projector) the boxes are laid
+ * out in SCREEN space inside the free rectangle: never under a panel or the
+ * bars, never over each other. What does not fit is not dropped: it is folded
+ * into the nearest shown box as a "+N MORE" badge (zoom in to separate them).
+ * Without a `view` the old geographic spread below is used.
  */
 
 import type { NewsArticle } from '@/types/dashboard';
@@ -21,14 +28,145 @@ export interface SpreadAlertItem extends NewsArticle {
   alertKey: string;
   showLine: boolean;
   cluster_count?: number;
+  /** Box width in px (screen-space layout only). */
+  boxW?: number;
+  /** Alerts that did not fit on screen and are folded into this box. */
+  hidden_count?: number;
 }
 
-/** Estimate rendered box height based on title length */
-function estimateBoxH(n: { title?: string; cluster_count?: number }): number {
+/** What the caller knows about the screen: size, covered strips, projector. */
+export interface AlertView {
+  width: number;
+  height: number;
+  /** Strips (px) covered by HUD panels and bars: boxes stay out of them. */
+  insets: { left: number; right: number; top: number; bottom: number };
+  /** [lat, lng] -> px in the map canvas. */
+  project: (coords: [number, number]) => { x: number; y: number };
+  /** At most this many boxes are shown; the rest are folded into them. */
+  maxBoxes?: number;
+}
+
+/**
+ * Rendered box size from the title (MapMarkers.tsx: JetBrains Mono 12 px bold,
+ * title max 260 px wide, padding 8/20/8/12, border up to 3 px, min width 200,
+ * header 14 px, footer 10 px when the box stands for a cluster).
+ */
+export function estimateBox(n: { title?: string; cluster_count?: number }): { w: number; h: number } {
   const titleLen = (n.title || '').length;
-  const titleLines = Math.max(1, Math.ceil(titleLen / 20)); // ~20 chars per line at 9px in 160px
+  const textW = Math.min(260, titleLen * 7.3);
+  const lines = Math.max(1, Math.ceil((titleLen * 7.3) / 260));
   const hasFooter = (n.cluster_count || 1) > 1;
-  return 10 + 14 + titleLines * 13 + (hasFooter ? 14 : 0) + 10; // padding + header + title + footer + padding
+  return {
+    w: Math.min(296, Math.max(200, 36 + textW)),
+    h: 44 + lines * 17 + (hasFooter ? 17 : 0),
+  };
+}
+
+/** Rendered box height (legacy path). */
+function estimateBoxH(n: { title?: string; cluster_count?: number }): number {
+  return estimateBox(n).h;
+}
+
+const alertKeyOf = (n: { title?: string; coords?: [number, number] }) =>
+  `${n.title}|${n.coords?.[0]},${n.coords?.[1]}`;
+
+// Candidate offsets (box top-centre minus its point), nearest first. A box that
+// hangs above its point costs a little more, so boxes sit below when they can.
+const CAND_STEP = 24;
+const CANDIDATES: [number, number][] = (() => {
+  const n = Math.floor(ALERT_MAX_OFFSET_PX / CAND_STEP);
+  const out: [number, number][] = [];
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) out.push([i * CAND_STEP, j * CAND_STEP]);
+  const cost = ([dx, dy]: [number, number]) => Math.hypot(dx, dy) + (dy < 0 ? 40 : 0);
+  return out.sort((a, b) => cost(a) - cost(b));
+})();
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const GAP_PX = 6;
+const clash = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w + GAP_PX && b.x < a.x + a.w + GAP_PX && a.y < b.y + b.h + GAP_PX && b.y < a.y + a.h + GAP_PX;
+
+type Placeable = NewsArticle & {
+  coords: [number, number];
+  originalIdx: number;
+  x: number;
+  y: number;
+  offsetX: number;
+  offsetY: number;
+  boxH: number;
+};
+
+/** Screen-space layout inside the free rectangle (see the header comment). */
+function placeInView(items: Placeable[], view: AlertView): SpreadAlertItem[] {
+  const { width, height, insets } = view;
+  const free = { l: insets.left, t: insets.top, r: width - insets.right, b: height - insets.bottom };
+  // A window too narrow (or short) for the columns: use the whole span, the boxes
+  // then sit over the panels (the old behaviour) instead of vanishing.
+  if (free.r - free.l < 300) (free.l = 0), (free.r = width);
+  if (free.b - free.t < 120) (free.t = 0), (free.b = height);
+  const maxBoxes = view.maxBoxes ?? Infinity;
+  const placed: { item: Placeable; p: { x: number; y: number }; rect: Rect; hidden: number }[] = [];
+  const left: { p: { x: number; y: number } }[] = [];
+
+  const byRisk = [...items].sort((a, b) => (b.risk_score || 0) - (a.risk_score || 0));
+  for (const item of byRisk) {
+    const p = view.project(item.coords);
+    // A point outside the canvas has no visible marker: nothing to show for it.
+    if (!(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height)) continue;
+    const { w, h } = estimateBox(item);
+    let rect: Rect | null = null;
+    if (placed.length < maxBoxes && w <= free.r - free.l && h <= free.b - free.t) {
+      for (const [dx, dy] of CANDIDATES) {
+        const r = {
+          x: Math.min(Math.max(p.x + dx - w / 2, free.l), free.r - w),
+          y: Math.min(Math.max(p.y + dy, free.t), free.b - h),
+          w,
+          h,
+        };
+        if (!placed.some((q) => clash(r, q.rect))) {
+          rect = r;
+          break;
+        }
+      }
+    }
+    if (rect) placed.push({ item, p, rect, hidden: 0 });
+    else left.push({ p });
+  }
+
+  for (const l of left) {
+    let best: (typeof placed)[number] | null = null;
+    let bestD = Infinity;
+    for (const q of placed) {
+      const d = Math.hypot(q.p.x - l.p.x, q.p.y - l.p.y);
+      if (d < bestD) {
+        bestD = d;
+        best = q;
+      }
+    }
+    if (best) best.hidden += 1;
+  }
+
+  return placed.map(({ item, p, rect, hidden }) => {
+    const offsetX = rect.x + rect.w / 2 - p.x;
+    const offsetY = rect.y - p.y;
+    return {
+      ...item,
+      x: p.x,
+      y: p.y,
+      offsetX,
+      offsetY,
+      boxW: rect.w,
+      boxH: rect.h,
+      hidden_count: hidden || undefined,
+      alertKey: alertKeyOf(item),
+      showLine: Math.hypot(offsetX, offsetY) > 5,
+    };
+  }) as SpreadAlertItem[];
 }
 
 /**
@@ -73,6 +211,7 @@ export function spreadAlertItems(
   news: NewsArticle[],
   zoom: number,
   dismissedAlerts: Set<string> = new Set(),
+  view?: AlertView,
 ): SpreadAlertItem[] {
   // At low zoom, pre-cluster nearby alerts to reduce clutter
   const effectiveNews = zoom < 3.5
@@ -92,6 +231,13 @@ export function spreadAlertItems(
       offsetY: 0,
       boxH: estimateBoxH(n as { title?: string; cluster_count?: number }),
     }));
+
+  if (view) {
+    return placeInView(
+      items.filter((n) => !dismissedAlerts.has(alertKeyOf(n))) as Placeable[],
+      view,
+    );
+  }
 
   const BOX_W = ALERT_BOX_WIDTH_PX;
   const GAP = 6;
