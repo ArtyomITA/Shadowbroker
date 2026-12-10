@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { fitColumns, NARROW_PX, type ColumnState } from '@/utils/hudColumns';
 import dynamic from 'next/dynamic';
 import { motion } from '@/lib/motion';
 import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
@@ -132,6 +133,21 @@ function DashboardCore() {
         : { left: 0, right: 0, top: 0, bottom: 0 },
     [uiVisible, leftOpen, rightOpen],
   );
+  // Vergilius (T52 n.5): in a narrow window only one side column stays open.
+  const [narrowWindow, setNarrowWindow] = useState(false);
+  const prevColumns = useRef<ColumnState>({ left: true, right: true });
+  useEffect(() => {
+    const onResize = () => setNarrowWindow(window.innerWidth < NARROW_PX);
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useEffect(() => {
+    const fit = fitColumns({ left: leftOpen, right: rightOpen }, prevColumns.current, narrowWindow);
+    prevColumns.current = fit;
+    if (fit.left !== leftOpen) setLeftOpen(fit.left);
+    if (fit.right !== rightOpen) setRightOpen(fit.right);
+  }, [leftOpen, rightOpen, narrowWindow]);
   const [tickerOpen, setTickerOpen] = useState(true);
   // True once the user has explicitly toggled the ticker (button or
   // shortcut) or carried a "closed" preference from a previous session.
