@@ -394,13 +394,17 @@ def test_the_register_of_the_points_country_is_named_with_link_weight_licence_an
     assert "ised_tafl" not in nc and "fcc_uls" not in nc  # i registri di altri paesi non c'entrano
 
 
-def test_a_register_on_disk_is_said_to_be_there_but_not_read_yet(net, tmp_path):
+def test_a_register_on_disk_that_the_command_reads_gets_no_line_and_one_it_does_not_read_is_said(net, tmp_path):
     folder = tmp_path / "radio_dati"
     folder.mkdir()
     (folder / "fcc-uls-l_LMpriv.zip").write_bytes(b"x")
     _at(net, "New York", "United States")
     nc = rn.networks_near(40.71, -74.0, 20)["not_covered"]
-    assert "fcc_uls_lmpriv is on disk but radio_networks_near does not read it yet" in nc and "missing fcc_uls_lmpriv" not in nc
+    assert "fcc_uls_lmpriv is on disk" not in nc and "missing fcc_uls_lmpriv" not in nc and "missing fcc_uls_lmcomm" in nc  # letto: nessuna riga
+    from services import radio_dati
+    items = [dict(i, read_by=[]) if i["id"] == "fcc_uls_lmpriv" else i for i in radio_dati.load_registry()]
+    lines = radio_dati.register_lines("United States", items, folder)
+    assert "fcc_uls_lmpriv is on disk but radio_networks_near does not read it yet" in lines and not any("missing fcc_uls_lmpriv" in x for x in lines)
 
 
 def test_when_the_country_is_unknown_every_register_is_named_with_its_country(net):

@@ -102,8 +102,9 @@
    "licence": "FCC public data; the licence text was not read",
    "licence_it": "dati pubblici della FCC; il testo della licenza non e' stato letto",
    "used_by": ["radio_networks_near"],
-   "read_by": [],
-   "note": "Not downloaded yet: it is big and needs the operator's explicit yes."
+   "read_by": ["radio_networks_near"],
+   "note": "Downloaded on 10 Dec 2026 with the operator's yes. The first read of a US zone builds an index next to the file (several minutes, once). A new download asks for the yes again: the file is big.",
+   "snapshot": {"date": "2026-12-10", "last_modified": "Sun, 06 Dec 2026 14:22:17 GMT", "bytes": 425667910, "sha256": "4f6aa05951fecedc241cdee72917615d4aeddced67897329083db1a80efde2dd"}
   },
   {
    "id": "fcc_uls_lmcomm",
@@ -121,8 +122,9 @@
    "licence": "FCC public data; the licence text was not read",
    "licence_it": "dati pubblici della FCC; il testo della licenza non e' stato letto",
    "used_by": ["radio_networks_near"],
-   "read_by": [],
-   "note": "Not downloaded yet: it needs the operator's explicit yes."
+   "read_by": ["radio_networks_near"],
+   "note": "Downloaded on 10 Dec 2026 with the operator's yes. Optional: without it only the private licences are read, and the answer says so. A new download asks for the yes again.",
+   "snapshot": {"date": "2026-12-10", "last_modified": "Sun, 06 Dec 2026 14:27:40 GMT", "bytes": 81628629, "sha256": "f530cf2e1cfc3784a027b99650af2556bf04f6f0cf35d43cd28b4908fa4aa9ac"}
   }
  ]
 }

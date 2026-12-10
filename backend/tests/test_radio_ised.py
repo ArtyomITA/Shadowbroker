@@ -442,7 +442,7 @@ def test_the_manifest_tells_the_model_about_the_ised_rows():
     entry = text[text.index('"name": "radio_networks_near"'):][:9000]
     for word in ("ISED land-mobile register", "Canada", "index_building", "index_build_failed", "category_basis", "private individuals"):
         assert word in entry, word
-    assert "The FCC licence register" in entry and "FCC and ISED" not in entry
+    assert "The other FCC ULS files" in entry and "FCC and ISED" not in entry and "FCC ULS land-mobile registers" in entry
 
 
 def _slow_clock(module, monkeypatch):

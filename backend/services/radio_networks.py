@@ -10,7 +10,9 @@ Fonti senza chiave, una richiesta alla volta per fonte, con cache e un User-Agen
   licenze di persone fisiche si contano e non si mostrano.
 - ISED (Canada, T45): il registro SMS mobile terrestre dal file su disco, tramite un indice per zona (radio_ised) che
   si costruisce la prima volta; stesse regole sulle persone.
-Fuori da queste fonti: FCC ULS (file grande, non scaricato) e gli
+- FCC ULS (Stati Uniti): i due registri mobile terrestre (privato e commerciale) dai file su disco, tramite un indice per
+  zona (radio_fcc); persone fisiche escluse e contate, public_safety solo dal codice del servizio radio.
+Fuori da queste fonti: gli
 scanner (OpenMHz, RadioReference: chiave o blocco). Un elenco vuoto qui NON dice che in zona non ci sia niente:
 una fonte che non risponde e' scritta come errore, mai come zona vuota.
 """
@@ -29,7 +31,7 @@ from typing import Any
 import requests
 
 from services.near_summary import _center, _clean
-from services import radio_ised, radio_ofcom
+from services import radio_fcc, radio_ised, radio_ofcom
 from services.radio_band_plan import RETE_PRIVATE, RETE_PUBLIC, RETE_UNKNOWN, rete_fields
 from services.radio_receive import _number
 
@@ -49,7 +51,7 @@ CACHE_TTL_S = 3600.0
 COOLDOWN_S = 60.0  # dopo un errore la fonte non si richiama per un minuto
 MIN_GAP_S = {"osm": 5.0, "radioid": 3.0, "nominatim": 1.1}
 SOURCES_ENV = "RADIO_NETWORKS_SOURCES"  # elenco separato da virgole; vuoto = spento
-SOURCE_NAMES = ("osm", "radioid", "ofcom", "ised")
+SOURCE_NAMES = ("osm", "radioid", "ofcom", "ised", "fcc")
 FREQ_CAP = 30  # frequenze per elenco e per licenza (trasmette, riceve, altre); il resto e' contato in `frequencies_more`
 OFCOM_BOX = (49.5, 61.5, -9.0, 2.5)  # lat min, lat max, lng min, lng max: fuori da qui il registro Ofcom non si legge
 OFCOM_ID = "ofcom_wtr"
@@ -70,6 +72,13 @@ ISED_ID = "ised_tafl"
 ISED_URL = "https://open.canada.ca/data/en/dataset/508040d7-6fa9-46e4-afbc-aa61f3ca317e"
 ISED_LICENCE = ("Open Government Licence - Canada (stated on the dataset page of open.canada.ca, publisher ISED). Contains information licensed under the "
                 "Open Government Licence - Canada. The licence does not grant any right to use personal information: licences of private individuals are not shown")
+US_BOXES = ((24.4, 49.5, -125.0, -66.9), (51.0, 72.0, -180.0, -129.0), (18.8, 22.3, -160.7, -154.7), (17.6, 18.6, -67.5, -64.5), (13.2, 13.7, 144.6, 145.0))
+# lat min, lat max, lng min, lng max: Stati contigui, Alaska, Hawaii, Porto Rico e isole Vergini, Guam. I rettangoli prendono anche un po' di Canada, Messico e Caraibi:
+# `_say_us_only` lo dice quando RadioID mette il punto in un altro paese. Fuori da qui il registro FCC non si legge.
+FCC_PRIV_ID, FCC_COMM_ID = "fcc_uls_lmpriv", "fcc_uls_lmcomm"
+FCC_URL = radio_fcc.SOURCE_URL
+FCC_LICENCE = ("FCC Universal Licensing System public access data (data.fcc.gov). The FCC pages that would state the terms of use are not readable by an automated reader, "
+               "so no licence text is quoted here. Licences of private individuals are not shown")
 # il registro non ha il settore: public_safety viene dal NOME del titolare (e la riga lo dice), tutto il resto e' "companies" (radio privata con licenza)
 _PUBLIC_SAFETY_NAME = re.compile(
     r"\b(police|rcmp|gendarmerie royale|firefighters?|incendie|pompiers?|ambulances?|paramedics?|search and rescue|sauvetage|"
@@ -92,7 +101,8 @@ _ALIASES = {
 }
 NO_DATA_CATEGORIES = ("ports", "utilities", "transport", "security", "cb", "broadcast")
 NOT_COVERED = (
-    "not in these sources: national licence registers (FCC ULS, Ofcom, ISED: big optional files, read only when loaded on this machine) and scanner feeds "
+    "not in these sources: national licence registers other than FCC ULS (private and commercial land mobile), Ofcom and ISED (big optional files, read only when loaded on this machine), the other FCC ULS licence files "
+    "(amateur, maritime, aviation, broadcast, microwave), and scanner feeds "
     "(OpenMHz, RadioReference: key or block); a network missing here may still exist. Public frequencies (CB, broadcast, "
     "amateur bands) are in radio_band_plan"
 )
@@ -491,6 +501,20 @@ def _say_uk_only(results: list[tuple[list[dict[str, Any]], dict[str, Any]]]) -> 
                                 + meta["coverage"])
 
 
+US_NAMES = {"united states", "united states of america", "usa", "us", "u.s.", "america"}
+
+
+def _say_us_only(results: list[tuple[list[dict[str, Any]], dict[str, Any]]]) -> None:
+    """The US boxes also cover parts of Canada, Mexico and the Caribbean: when RadioID's own lookup puts the point in another country, the FCC `coverage` says US licences only."""
+    country = next((m.get("country") for _, m in results if m.get("name") == "radioid" and m.get("ok") and m.get("country")), None)
+    if not country or str(country).strip().lower() in US_NAMES:
+        return
+    for _, meta in results:
+        if meta.get("name") == "fcc" and meta.get("ok"):
+            meta["coverage"] = (f"US licences only: the point is in {country}, whose own licences are not in this register (its boxes also cover parts of Canada, Mexico and the Caribbean); "
+                                + meta["coverage"])
+
+
 def _ised_row(rec: dict[str, Any]) -> dict[str, Any]:
     """One ISED licensee (its sites inside the radius, its frequencies) as a network row."""
     operator = _clean(rec["operator"], 80)
@@ -537,6 +561,78 @@ def _ised_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[
     return rows, meta
 
 
+def _in_us_box(lat: float, lng: float) -> bool:
+    return any(b[0] <= lat <= b[1] and b[2] <= lng <= b[3] for b in US_BOXES)
+
+
+def _fcc_row(rec: dict[str, Any]) -> dict[str, Any]:
+    """One FCC licence (its holder, the sites inside the radius, its frequencies) as a network row."""
+    code = rec["service"]
+    label, category = radio_fcc.SERVICES.get(code, (f"radio service code {code}" if code else "radio service not stated", None))
+    nearest_site, nearest_km = min(rec["sites"].items(), key=lambda kv: kv[1])
+    lists, more = _freq_fields({"transmit_mhz": {round(m, 6) for m in rec["tx"]}, "mobile_mhz": {round(m, 6) for m in rec["mobile"]},
+                                "other_mhz": {round(m, 6) for m in rec["other"]}})
+    bands = sorted(f"{lo:g}-{hi:g}" for lo, hi in rec["bands"])
+    return {
+        "id": f"fcc:{rec['usi']}", "name": f"FCC licence {rec['call']}: {label}", "kind": "fcc_licence", "category": category,
+        "category_basis": "FCC radio service code" if category else None, **rete_fields(RETE_PRIVATE),
+        "operator": _clean(rec["operator"], 80) or None, "product": label, "service_code": code or None, "digital": None, "encrypted": None,
+        "state": ", ".join(sorted(rec["states"])[:3]) or None, "sites": len(rec["sites"]), "distance_km": nearest_km,
+        "lat": nearest_site[0], "lng": nearest_site[1], **lists, "band_mhz": bands[:5] or None, "frequencies_more": (more + max(0, len(bands) - 5)) or None,
+        "station_classes": sorted(rec["classes"])[:8] or None, "erp_w_max": rec["erp_w"], "callsigns": [rec["call"]] if rec["call"] else None,
+        "operation_radius_km": rec["radius_km"], "source": "fcc", "source_url": FCC_URL, "works_now": None,
+    }
+
+
+def _fcc_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The licensees of the FCC ULS land-mobile registers (private, and commercial when its file is there) with a site in the zone, read through
+    the index next to each file (radio_fcc). The private file is required; the commercial one is read when it is on disk. A file that is on disk
+    but not ready (index building, read too long) makes the whole source down, said: half a register would look like a whole one."""
+    priv = _register_file(FCC_PRIV_ID, "FCC ULS private land mobile", "US")
+    try:
+        from services import radio_dati
+        comm = radio_dati.item_file(FCC_COMM_ID)
+    except Exception:  # un registro dati illeggibile non deve far cadere il comando
+        comm = None
+    files = [priv] + ([comm] if comm else [])
+    pool = ThreadPoolExecutor(max_workers=len(files))
+    try:
+        jobs = [pool.submit(_read_register, radio_fcc, path, lat, lng, radius_km) for path in files]
+        zones, errors = [], []
+        for job in jobs:
+            try:
+                zones.append(job.result())
+            except Exception as exc:
+                errors.append(exc)
+    finally:
+        pool.shutdown(wait=False)
+    for kind in (radio_ised.IndexNotReady, radio_ised.ReadTooLong, OSError, ValueError):  # la prima ragione che conta: indice in costruzione, poi tempo, poi file
+        exc = next((e for e in errors if isinstance(e, kind)), None)
+        if exc is None:
+            continue
+        if kind is radio_ised.IndexNotReady:
+            raise SourceDown(f"index_{exc.reason}", str(exc)) from None
+        if kind is radio_ised.ReadTooLong:
+            raise SourceDown("timeout", f"the FCC register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background (up to {BG_READ_S:g} s a try), so the same question a minute or two later usually has the data; the zone is NOT empty, ask again later or ask a smaller radius") from None
+        raise SourceDown("unreadable" if kind is OSError else "bad_format", "the FCC register file could not be read" if kind is OSError else str(exc)) from None
+    if errors:
+        raise SourceDown("error", f"the FCC register failed ({type(errors[0]).__name__})")
+    rows = [_fcc_row(rec) for zone in zones for rec in zone["licensees"]]
+    meta = {"name": "fcc", "ok": True, "provider": "FCC Universal Licensing System, land mobile licences (files on this machine)", "licence": FCC_LICENCE,
+            "file_saved": zones[0]["file_date"], "index_built": max(z["index_built"] for z in zones), "elements": len(rows),
+            "files": ["private land mobile (l_LMpriv)"] + (["commercial land mobile (l_LMcomm)"] if comm else []),
+            "private_hidden": sum(z["private_hidden"] for z in zones), "private_probable_hidden": sum(z["private_probable_hidden"] for z in zones),
+            "register_rows_without_coordinates": sum(z["without_coordinates"] for z in zones), "register_rows_not_in_force": sum(z["not_in_force"] for z in zones),
+            "coverage": "one row per licence, with the sites inside the radius and its frequencies (transmit_mhz: base and fixed stations; mobile_mhz: the mobile units of the licence; "
+                        "other_mhz: station classes that are neither, band_mhz: licensed ranges); only licences in force; US licences only. The register is private radio "
+                        "(the private land mobile file" + (" and the commercial one" if comm else "; the commercial land mobile file is not on this machine, so its licences are missing") + "), not the whole FCC: "
+                        "amateur, maritime, aviation, broadcast, microwave and cellular are other files. category comes from the FCC radio service code of the licence "
+                        "(public_safety only when the code's own description says Public Safety; business, industrial, SMR, 220 MHz and paging codes are companies; other codes have no category). "
+                        "A holder is hidden and counted when the register says it is an individual (applicant type, or a first and last name), or, counted apart, when its name looks like a person's. "
+                        "Digital or analog and encryption are not read (the emission file is not read): digital is null"}
+    return rows, meta
+
+
 def _not_covered(country: str | None) -> str:
     """NOT_COVERED plus, per national register of the point's country, what is missing and where to get it (T43)."""
     try:
@@ -578,7 +674,7 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         raise RuntimeError(f"radio_networks_near is off ({SOURCES_ENV} is empty): ask the operator to turn a source on")
 
     jobs = []
-    pool = ThreadPoolExecutor(max_workers=3)
+    pool = ThreadPoolExecutor(max_workers=4)  # osm, radioid e al massimo due registri (un punto di confine puo' stare in due caselle)
     try:
         if "osm" in names:
             jobs.append(("osm", pool.submit(_run, "osm", _osm_networks, lat, lng, radius)))
@@ -588,12 +684,15 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
             jobs.append(("ofcom", pool.submit(_run, "ofcom", _ofcom_networks, lat, lng, radius)))
         if "ised" in names and _in_canada_box(lat, lng):
             jobs.append(("ised", pool.submit(_run, "ised", _ised_networks, lat, lng, radius)))
+        if "fcc" in names and _in_us_box(lat, lng):
+            jobs.append(("fcc", pool.submit(_run, "fcc", _fcc_networks, lat, lng, radius)))
         done, _ = futures_wait([j for _, j in jobs], timeout=COMMAND_BUDGET_S)
     finally:
         pool.shutdown(wait=False)  # una fonte appesa non tiene fermo il comando: il suo filo finisce da solo (ogni lettura ha il suo timeout)
     late = ([], {"ok": False, "reason": "timeout", "note": f"still reading after the {COMMAND_BUDGET_S:g} s the command has: the zone is NOT empty, try again later or ask a smaller radius"})
     results = [job.result() if job in done else (late[0], {"name": name, **late[1]}) for name, job in jobs]
     _say_uk_only(results)
+    _say_us_only(results)
     rows = [row for part, _ in results for row in part]
     sources = [meta for _, meta in results]
     answered = [s for s in sources if s["ok"]]
@@ -649,7 +748,8 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
                      + (f"; {probable} of them are hidden only because the holder name looks like a person's, so some real organisations may be among them" if probable else ""))
     for s in sources:
         if s.get("register_rows_without_coordinates"):
-            label, what = {"ofcom": ("Ofcom", "area and mobile licences"), "ised": ("ISED", "mostly mobile units")}[s["name"]]
+            label, what = {"ofcom": ("Ofcom", "area and mobile licences"), "ised": ("ISED", "mostly mobile units"),
+                           "fcc": ("FCC", "mostly mobile units and area licences")}[s["name"]]
             notes.append(f"{s['register_rows_without_coordinates']} rows of the {label} register have no coordinates ({what}): they cannot be placed in a zone and are not listed here")
     if any(r.get("frequencies_more") for r in page):
         notes.append(f"some licences list only their first {FREQ_CAP} frequencies per list: the count of the others is in `frequencies_more`, the full list is in the register file under that licence number")
@@ -657,6 +757,9 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         notes.append(f"no source in this command lists category {want_cat}: see radio_band_plan for the public ones (cb, broadcast)")
     if want_cat == "public_safety" and any(s["name"] == "ised" and s["ok"] for s in sources):
         notes.append("ISED: public_safety here comes only from the holder's name (police, fire, ambulance...): public bodies whose name does not say it (municipalities, hospitals, schools) are listed as companies, ask category=companies to see them")
+    if want_cat == "public_safety" and any(s["name"] == "fcc" and s["ok"] for s in sources):
+        notes.append("FCC: public_safety here comes only from the radio service code of the licence (the codes whose description says Public Safety): a police, fire or EMS body licensed under "
+                     "a business or industrial code is listed as companies (or without category for the codes that have none): ask category=companies to see those")
     if any(s.get("cut") for s in sources):
         notes.append(f"the OpenStreetMap query was cut at {OSM_ELEMENT_CAP} elements: use a smaller radius_km to see the rest")
     if radius_km not in (None, "") and float(radius_km) > radius:
