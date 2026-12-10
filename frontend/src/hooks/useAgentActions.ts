@@ -20,6 +20,7 @@
  *     nothing is heard until the operator presses TUNE IN (consent included).
  *   - `open_camera`  (D7a) open a public camera in the same fullscreen window a click on the map opens.
  *     The picture for the model travels in the command answer, not here.
+ *   - `map_photo`    (D7a) take a picture of the map (only a visible window answers) and post it back.
  *   - The request stays open for up to 20 seconds and returns immediately when
  *     an action arrives, so delivery no longer waits for a timer tick.
  */
@@ -73,6 +74,8 @@ interface AgentAction {
   source_agency?: string;
   media_url?: string;
   media_type?: string;
+  // map_photo (D7a): the number the picture is posted back under
+  request_id?: string;
 }
 
 /** The camera the agent opened; the shape the fullscreen camera window already reads from a clicked camera. */
@@ -87,6 +90,8 @@ export interface AgentCamera {
 /** Views the agent can ask for besides the map moves: one object so the positional list stops growing. */
 export interface AgentViewCallbacks {
   openCamera?: (camera: AgentCamera) => void;
+  /** map_photo: take a picture of the map and post it back under this request number. */
+  mapPhoto?: (requestId: string) => void;
 }
 
 export interface AgentEntitySelection {
@@ -215,6 +220,10 @@ export function useAgentActions(
       } else if (action.action === 'open_camera') {
         const camera = openedCamera(action);
         if (camera) viewsRef.current?.openCamera?.(camera);
+      } else if (action.action === 'map_photo') {
+        if (typeof action.request_id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(action.request_id)) {
+          viewsRef.current?.mapPhoto?.(action.request_id);
+        }
       }
     }
   }, []);

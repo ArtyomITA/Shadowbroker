@@ -185,6 +185,9 @@ VIEW_COMMANDS = frozenset({
     # Vergilius D7a: apre nel cruscotto una telecamera pubblica (id da find_cameras) e da' al modello l'immagine ferma,
     # cosi' guarda invece di dedurre. Solo vista e solo lettura: niente scrittura, niente invio.
     "open_camera",
+    # Vergilius D7a: la foto della mappa del cruscotto aperto (solo la mappa), rimandata dal cruscotto stesso.
+    # Solo vista e solo lettura: nessun invio verso l'esterno, la foto resta in RAM e va al modello dell'operatore.
+    "map_photo",
 })
 
 
@@ -2488,6 +2491,11 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         data = result["data"]
         data.update({"queued": True, "displayed": False, "delivery": "best_effort_dashboard_poll"})
         return {"ok": True, "data": data}
+
+    if cmd == "map_photo":
+        from routers.ai_intel import push_agent_action
+        from services.map_photo import map_photo
+        return map_photo(push_agent_action)
 
     if cmd == "sar_watch_anomaly":
         from services.sar.sar_config import openclaw_enabled as _sar_openclaw_enabled

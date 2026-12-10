@@ -462,7 +462,7 @@ def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict
     try:
         zone = _read_register(radio_ofcom, path, lat, lng, radius_km)
     except radio_ised.ReadTooLong:
-        raise SourceDown("timeout", f"the Ofcom register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background, so the same question a minute later has the data; the zone is NOT empty, or ask a smaller radius") from None
+        raise SourceDown("timeout", f"the Ofcom register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background (up to {BG_READ_S:g} s a try), so the same question a minute or two later usually has the data; in a dense zone under load it took about 5 minutes (London 15 km, measured 10 dec), so ask again later or ask a smaller radius; the zone is NOT empty") from None
     except OSError:
         raise SourceDown("unreadable", "the Ofcom register file could not be read") from None
     except ValueError as exc:
@@ -520,7 +520,7 @@ def _ised_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[
     except radio_ised.IndexNotReady as exc:
         raise SourceDown(f"index_{exc.reason}", str(exc)) from None
     except radio_ised.ReadTooLong:
-        raise SourceDown("timeout", f"the ISED register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background, so the same question a minute later has the data; the zone is NOT empty, or ask a smaller radius") from None
+        raise SourceDown("timeout", f"the ISED register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the read goes on in the background (up to {BG_READ_S:g} s a try), so the same question a minute or two later usually has the data; in a dense zone under load it took about 5 minutes (London 15 km, measured 10 dec), so ask again later or ask a smaller radius; the zone is NOT empty") from None
     except OSError:
         raise SourceDown("unreadable", "the ISED register file could not be read") from None
     except ValueError as exc:

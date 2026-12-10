@@ -60,6 +60,7 @@ import { useAgentActions } from '@/hooks/useAgentActions';
 import { useViewStatePush } from '@/hooks/useViewStatePush';
 import { entityInLiveData } from '@/lib/viewStateSnapshot';
 import { findNewsArticle } from '@/lib/newsArticles';
+import { takeMapPhoto } from '@/lib/mapPhoto';
 import { AGENT_LAYER_KEYS, AGENT_LAYER_ALWAYS } from '@/lib/agentLayerMap';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -717,6 +718,10 @@ function DashboardCore() {
           media_url: cam.media_url,
           extra: { id: cam.id, type: 'cctv', name: cam.name, source_agency: cam.source_agency, media_url: cam.media_url, media_type: cam.media_type },
         }),
+      // Vergilius D7a: the agent asked for a picture of the map; only a visible window answers.
+      mapPhoto: (requestId) => {
+        void takeMapPhoto(requestId);
+      },
     },
   );
   // Vergilius (scheda 60): tell the backend what the operator is looking at.

@@ -190,6 +190,7 @@ import { getLiveDataBounds } from '@/lib/liveDataViewport';
 import { MeasurementLayers } from '@/components/map/layers/MeasurementLayers';
 import { sameEntityId } from '@/components/map/featureIds';
 import { buildCctvProxyUrl } from '@/lib/cctvProxy';
+import { registerMapPhotoSource } from '@/lib/mapPhoto';
 import { malwareSourceLabel } from '@/lib/malwareFeedLabel';
 import { sanitizeSubmarineCables } from '@/lib/submarineCables';
 import { CctvFullscreenModal } from '@/components/MaplibreViewer/CctvFullscreenModal';
@@ -444,6 +445,11 @@ const MaplibreViewer = ({
   const mapRef = useRef<MapRef>(null);
   const mapInitRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
+  // Vergilius D7a: the agent's map_photo reads a frame of this map (lib/mapPhoto.ts answers the request).
+  useEffect(
+    () => (mapReady ? registerMapPhotoSource(() => mapRef.current?.getMap() ?? null) : undefined),
+    [mapReady],
+  );
   const { theme } = useTheme();
   const { cartoApiKey, loaded: basemapConfigLoaded } = useBasemapConfig();
   const mapThemeStyle = useMemo<maplibregl.StyleSpecification | string>(

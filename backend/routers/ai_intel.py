@@ -559,6 +559,43 @@ async def post_view_state(request: Request):
     return {"ok": True}
 
 
+@router.post("/api/ai/map-photo", dependencies=[Depends(require_local_operator)])
+@limiter.limit("20/minute")
+async def post_map_photo(request: Request):
+    """Vergilius D7a: the dashboard answers a `map_photo` request with a picture of the map (RAM only).
+
+    Body (JSON): {request_id, image_base64, width, height} or {request_id, error}. A request closes once.
+    """
+    from services import map_photo
+
+    try:
+        declared = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        declared = 0
+    if declared > map_photo.MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="map photo too large")
+    body = await request.body()
+    if len(body) > map_photo.MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="map photo too large")
+    try:
+        import json as _json
+
+        data = _json.loads(body or b"null")
+        if not isinstance(data, dict):
+            raise ValueError("body must be an object")
+        return map_photo.deliver(
+            data.get("request_id"),
+            image_base64=data.get("image_base64"),
+            width=data.get("width"),
+            height=data.get("height"),
+            error=data.get("error"),
+        )
+    except LookupError as exc:  # unknown, expired or already answered: another window got there first
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=f"invalid map photo: {exc}") from None
+
+
 # ---------------------------------------------------------------------------
 # Satellite Imagery
 # ---------------------------------------------------------------------------
@@ -2688,6 +2725,15 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{queued: true, displayed: false, camera: {id, name, source, media_type, snapshot}, image: {mime, bytes, base64} | null, image_note, delivery}",
             },
             {
+                "name": "map_photo",
+                "type": "view",
+                "description": "Take a picture of the map exactly as the operator sees it now (the dashboard must be open and visible), so you can look at it. "
+                               "Only the map is in the picture (tiles and the layers drawn on it, at most 1280 px on the long side): panels, cards, popups and HTML markers are not. "
+                               "Takes a few seconds. If the answer is an error you have not seen the map: say so, do not describe it. Read-only. View-only: allowed on the restricted tier.",
+                "parameters": {},
+                "returns": "{image: {mime, bytes, width, height, base64}, view: {bounds, center, zoom}, view_age_s, image_note, delivery}",
+            },
+            {
                 "name": "get_view_state",
                 "type": "read",
                 "description": "What the operator is looking at on the dashboard map: view bounds, center, zoom, "
@@ -3108,6 +3154,10 @@ async def api_capabilities(request: Request):
                 "open_camera": {
                     "args": {"id": "str (camera id from find_cameras)"},
                     "description": "Open a public camera in the dashboard and get its still picture back (image: {mime, bytes, base64}, null for clips and streams: then say you have not looked). View-only (any tier); read-only.",
+                },
+                "map_photo": {
+                    "args": {},
+                    "description": "Picture of the map as the operator sees it now (only the map, not the panels), image: {mime, bytes, width, height, base64}. An error means you have not seen it. View-only (any tier); read-only.",
                 },
                 "get_view_state": {
                     "args": {},
