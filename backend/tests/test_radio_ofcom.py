@@ -371,3 +371,36 @@ def test_the_licence_text_says_the_data_gov_uk_record_is_a_2017_snapshot():
     assert "2017 snapshot" in rn.OFCOM_LICENCE
     item = next(i for i in radio_dati.load_registry() if i["id"] == rn.OFCOM_ID)
     assert "2017" in item["licence"] and "2017" in item["licence_it"]
+
+
+def test_a_zone_read_over_its_time_is_said_not_cut_and_not_empty(folder, monkeypatch):
+    write_csv(folder, [line("100/1"), line("100/2", lat="51.5090")])
+    assert ask()["count"] == 2
+    radio_ofcom._cache.clear()
+    monkeypatch.setattr(rn, "REGISTER_READ_S", -1.0)
+    out = ask(radius=6)
+    s = out["sources"][0]
+    assert s["ok"] is False and s["reason"] == "timeout" and out["complete"] is False and out["count"] == 0
+    assert "INCOMPLETE" in out["note"] and "NOT empty" in s["note"] and "smaller radius" in s["note"]
+    monkeypatch.setattr(rn, "REGISTER_READ_S", 14.0)
+    again = ask(radius=6)
+    assert again["complete"] is True and again["count"] == 2
+    assert radio_ofcom._cache  # solo la lettura finita entra nella cache
+
+
+def test_a_scan_that_runs_over_its_time_in_the_middle_raises_and_caches_nothing(folder, monkeypatch):
+    import time as real
+    import types
+
+    path = write_csv(folder, [line(f"{i}/1") for i in range(5)])
+    radio_ofcom._cache.clear()
+    calls = []
+
+    def monotonic():
+        calls.append(1)
+        return 0.0 if len(calls) == 1 else 1000.0
+
+    monkeypatch.setattr(radio_ofcom, "time", types.SimpleNamespace(monotonic=monotonic, strftime=real.strftime, gmtime=real.gmtime))
+    with pytest.raises(radio_ofcom.ReadTooLong):
+        radio_ofcom.read_zone(path, LONDON[0], LONDON[1], 5, 10.0)
+    assert not radio_ofcom._cache

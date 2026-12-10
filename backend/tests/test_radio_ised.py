@@ -442,3 +442,39 @@ def test_the_manifest_tells_the_model_about_the_ised_rows():
     for word in ("ISED land-mobile register", "Canada", "index_building", "index_build_failed", "category_basis", "private individuals"):
         assert word in entry, word
     assert "The FCC licence register" in entry and "FCC and ISED" not in entry
+
+
+def _slow_clock(module, monkeypatch):
+    """Il primo controllo del tempo passa, il secondo (dentro la lettura) e' gia' oltre il tetto."""
+    import types
+    import time as real
+
+    calls = []
+
+    def monotonic():
+        calls.append(1)
+        return 0.0 if len(calls) == 1 else 1000.0
+
+    monkeypatch.setattr(module, "time", types.SimpleNamespace(monotonic=monotonic, strftime=real.strftime, gmtime=real.gmtime))
+
+
+def test_a_zone_read_over_its_time_is_said_not_cut_and_not_empty(folder, monkeypatch):
+    write_zip(folder, [line("100"), line("101", lat="43.6550")])
+    ready()
+    monkeypatch.setattr(rn, "REGISTER_READ_S", -1.0)  # il tetto e' gia' passato quando la lettura comincia
+    out = ask(radius=6)
+    s = out["sources"][0]
+    assert s["ok"] is False and s["reason"] == "timeout" and out["complete"] is False and out["count"] == 0
+    assert "INCOMPLETE" in out["note"] and "NOT empty" in s["note"] and "smaller radius" in s["note"]
+    monkeypatch.setattr(rn, "REGISTER_READ_S", 14.0)
+    again = ask(radius=6)
+    assert again["complete"] is True and again["count"] == 2  # la stessa domanda con il tempo giusto risponde intera
+
+
+def test_a_read_that_runs_over_its_time_in_the_middle_raises_and_returns_no_half_list(folder, monkeypatch):
+    write_zip(folder, [line(str(100 + i), lat=f"43.65{i:02d}") for i in range(30)])
+    ready()
+    path = radio_dati.item_file("ised_tafl")
+    _slow_clock(radio_ised, monkeypatch)
+    with pytest.raises(radio_ised.ReadTooLong):
+        radio_ised.read_zone(path, TORONTO[0], TORONTO[1], 5, 10.0)

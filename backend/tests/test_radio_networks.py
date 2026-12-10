@@ -543,7 +543,7 @@ def test_channel_command(net, monkeypatch):
     from services.openclaw_routing import LATENCY_TIER_MS
 
     assert "radio_networks_near" in READ_COMMANDS and "radio_networks_near" not in WRITE_COMMANDS
-    assert LATENCY_TIER_MS["radio_networks_near"] == 8000
+    assert LATENCY_TIER_MS["radio_networks_near"] == 15000
     ok = _dispatch_command("radio_networks_near", {"lat": 52.52, "lng": 13.405, "radius_km": 20, "category": "police", "rete": "privata", "limit": 2})
     assert ok["ok"] is True and ok["data"]["shown"] == 2 and ok["data"]["omitted"] == 1 and all(n["rete"] == "privata" for n in ok["data"]["networks"])
     assert _dispatch_command("radio_networks_near", {"lat": 52.5})["detail"] == "lat and lng required"

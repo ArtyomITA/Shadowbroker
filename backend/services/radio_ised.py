@@ -44,6 +44,11 @@ _state: dict[str, dict[str, Any]] = {}
 _state_lock = threading.Lock()
 
 
+class ReadTooLong(RuntimeError):
+    """La lettura della zona e' andata oltre il tempo concesso (zona densa, raggio largo, macchina sotto carico): mai un elenco tagliato,
+    la fonte risulta non risposta e chi chiama lo dice."""
+
+
 class IndexNotReady(RuntimeError):
     """L'indice della zona non c'e' ancora (si sta costruendo) o non si e' potuto costruire: `reason` e' building o build_failed."""
 
@@ -227,9 +232,9 @@ def _names(con: sqlite3.Connection, ids: list[str]) -> dict[str, str]:
     return out
 
 
-def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str, Any]:
+def read_zone(path: Path, lat: float, lng: float, radius_km: float, deadline: float | None = None) -> dict[str, Any]:
     """I titolari con almeno un sito nel raggio, senza le persone fisiche. Solleva IndexNotReady (indice in costruzione o fallito),
-    OSError (file) o ValueError (formato)."""
+    ReadTooLong (oltre `deadline`, un time.monotonic(): mai un elenco a meta'), OSError (file) o ValueError (formato)."""
     from services.telemetry import _haversine_km
 
     signature = _signature(path)
@@ -244,31 +249,42 @@ def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str,
     box = (lat - dlat, lat + dlat, lng - dlng, lng + dlng)
     recs: dict[str, dict[str, Any]] = {}
     with closing(con):
-        for la, lo, acct, fn, mhz, bw, em, ad, erp, rad, sub, call, prov in con.execute(
-                "select lat, lng, acct, fn, mhz, bw, em, ad, erp, rad, sub, call, prov from st where lat between ? and ? and lng between ? and ?", box):
-            dist = _haversine_km(lat, lng, la, lo)
-            if dist > radius_km:
-                continue
-            rec = recs.get(acct)
-            if rec is None:
-                rec = recs[acct] = {"account": acct, "sites": {}, "tx": set(), "rx": set(), "widths_khz": set(), "emissions": set(), "analog_digital": set(),
-                                    "services": set(), "callsigns": set(), "provinces": set(), "erp_dbw": None, "radius_km": None}
-            rec["sites"][(la, lo)] = round(dist, 1)
-            if mhz:
-                rec["tx" if fn == "TX" else "rx"].add(mhz)
-            if bw:
-                rec["widths_khz"].add(bw)
-            for key, value in (("emissions", em), ("analog_digital", ad), ("callsigns", call), ("provinces", prov), ("services", SUBSERVICES.get(sub))):
-                if value:
-                    rec[key].add(value)
-            if erp != NO_ERP:
-                rec["erp_dbw"] = erp if rec["erp_dbw"] is None else max(rec["erp_dbw"], erp)
-            if rad != NO_RADIUS:
-                rec["radius_km"] = rad if rec["radius_km"] is None else max(rec["radius_km"], rad)
-        hidden = {acct for la, lo, acct in con.execute("select lat, lng, acct from person where lat between ? and ? and lng between ? and ?", box)
-                  if _haversine_km(lat, lng, la, lo) <= radius_km}
-        names = _names(con, list(recs))
-        meta = dict(con.execute("select k, v from meta"))
+        if deadline is not None:
+            if time.monotonic() > deadline:
+                raise ReadTooLong()
+            con.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 50000)  # ferma anche la query dentro SQLite
+        try:
+            for n, (la, lo, acct, fn, mhz, bw, em, ad, erp, rad, sub, call, prov) in enumerate(con.execute(
+                    "select lat, lng, acct, fn, mhz, bw, em, ad, erp, rad, sub, call, prov from st where lat between ? and ? and lng between ? and ?", box)):
+                if deadline is not None and n % 4096 == 0 and time.monotonic() > deadline:
+                    raise ReadTooLong()
+                dist = _haversine_km(lat, lng, la, lo)
+                if dist > radius_km:
+                    continue
+                rec = recs.get(acct)
+                if rec is None:
+                    rec = recs[acct] = {"account": acct, "sites": {}, "tx": set(), "rx": set(), "widths_khz": set(), "emissions": set(), "analog_digital": set(),
+                                        "services": set(), "callsigns": set(), "provinces": set(), "erp_dbw": None, "radius_km": None}
+                rec["sites"][(la, lo)] = round(dist, 1)
+                if mhz:
+                    rec["tx" if fn == "TX" else "rx"].add(mhz)
+                if bw:
+                    rec["widths_khz"].add(bw)
+                for key, value in (("emissions", em), ("analog_digital", ad), ("callsigns", call), ("provinces", prov), ("services", SUBSERVICES.get(sub))):
+                    if value:
+                        rec[key].add(value)
+                if erp != NO_ERP:
+                    rec["erp_dbw"] = erp if rec["erp_dbw"] is None else max(rec["erp_dbw"], erp)
+                if rad != NO_RADIUS:
+                    rec["radius_km"] = rad if rec["radius_km"] is None else max(rec["radius_km"], rad)
+            hidden = {acct for la, lo, acct in con.execute("select lat, lng, acct from person where lat between ? and ? and lng between ? and ?", box)
+                      if _haversine_km(lat, lng, la, lo) <= radius_km}
+            names = _names(con, list(recs))
+            meta = dict(con.execute("select k, v from meta"))
+        except sqlite3.OperationalError as exc:
+            if "interrupted" in str(exc):
+                raise ReadTooLong() from None
+            raise
     for acct, rec in recs.items():
         rec["operator"] = names.get(acct, "")
     return {"licensees": list(recs.values()), "private_hidden": len(hidden), "private_probable_hidden": len(hidden), "without_coordinates": int(meta["without_coordinates"]),

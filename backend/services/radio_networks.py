@@ -41,6 +41,7 @@ DEFAULT_RADIUS_KM, MAX_RADIUS_KM = 15.0, 50.0
 DEFAULT_LIMIT, MAX_LIMIT = 20, 50
 OSM_ELEMENT_CAP = 300  # il tetto della query: se arriva a tanto la risposta dice che e' tagliata
 OVERPASS_SERVER_S, OVERPASS_CLIENT_S, RADIOID_CLIENT_S, NOMINATIM_CLIENT_S = 15, 20.0, 6.0, 6.0  # in parallelo: il caso peggiore sta sotto i 30 s del comando
+REGISTER_READ_S = 14.0  # il tetto della lettura dei registri su disco (ISED, Ofcom): il comando e' di classe 15000 ms; oltre, la fonte e' dichiarata non risposta, mai una zona vuota
 MAX_BYTES = 2_000_000  # un risultato piu' grosso e' un errore dichiarato, mai letto a meta'
 CACHE_TTL_S = 3600.0
 COOLDOWN_S = 60.0  # dopo un errore la fonte non si richiama per un minuto
@@ -429,7 +430,9 @@ def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict
     """The licences of the Ofcom register with a site in the zone, read from the file on disk (T45). No file: the source is down, said."""
     path = _register_file(OFCOM_ID, "Ofcom", "UK")
     try:
-        zone = radio_ofcom.read_zone(path, lat, lng, radius_km)
+        zone = radio_ofcom.read_zone(path, lat, lng, radius_km, time.monotonic() + REGISTER_READ_S)
+    except radio_ised.ReadTooLong:
+        raise SourceDown("timeout", f"the Ofcom register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the zone is NOT empty, ask a smaller radius") from None
     except OSError:
         raise SourceDown("unreadable", "the Ofcom register file could not be read") from None
     except ValueError as exc:
@@ -483,9 +486,11 @@ def _ised_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[
     """The licensees of the ISED register with a site in the zone, read through the index next to the file (T45). No file or no index yet: the source is down, said."""
     path = _register_file(ISED_ID, "ISED", "Canadian")
     try:
-        zone = radio_ised.read_zone(path, lat, lng, radius_km)
+        zone = radio_ised.read_zone(path, lat, lng, radius_km, time.monotonic() + REGISTER_READ_S)
     except radio_ised.IndexNotReady as exc:
         raise SourceDown(f"index_{exc.reason}", str(exc)) from None
+    except radio_ised.ReadTooLong:
+        raise SourceDown("timeout", f"the ISED register was not read within {REGISTER_READ_S:g} s (dense zone or machine under load): the zone is NOT empty, ask a smaller radius") from None
     except OSError:
         raise SourceDown("unreadable", "the ISED register file could not be read") from None
     except ValueError as exc:

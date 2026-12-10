@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from services.radio_persons import looks_like_person
+from services.radio_ised import ReadTooLong
 
 NEED = ("Licence Number", "Frequency (Hz)", "Station Type", "Channel Width (Hz)", "Antenna ERP", "Antenna ERP Unit", "Antenna ERP Type",
         "Emission Code", "Licencee Surname", "Licencee Company", "Product Description", "Latitude(Deg)", "Longitude(Deg)", "Publishable")
@@ -52,8 +53,9 @@ def _float(value: str) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str, Any]:
-    """Le licenze con almeno un sito nel raggio, senza le persone fisiche. Solleva OSError (file) o ValueError (formato)."""
+def read_zone(path: Path, lat: float, lng: float, radius_km: float, deadline: float | None = None) -> dict[str, Any]:
+    """Le licenze con almeno un sito nel raggio, senza le persone fisiche. Solleva ReadTooLong (oltre `deadline`, un time.monotonic():
+    mai un elenco a meta'), OSError (file) o ValueError (formato)."""
     from services.telemetry import _haversine_km
 
     stat = path.stat()
@@ -76,7 +78,9 @@ def read_zone(path: Path, lat: float, lng: float, radius_km: float) -> dict[str,
         ix = {name: head.index(name) for name in NEED}
         last = max(ix.values())
         i_lat, i_lng = ix["Latitude(Deg)"], ix["Longitude(Deg)"]
-        for row in reader:
+        for n, row in enumerate(reader):
+            if deadline is not None and n % 8192 == 0 and time.monotonic() > deadline:
+                raise ReadTooLong()
             if len(row) <= last:
                 continue
             la, lo = _float(row[i_lat]), _float(row[i_lng])
