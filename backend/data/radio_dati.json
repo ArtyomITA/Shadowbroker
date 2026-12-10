@@ -80,10 +80,10 @@
    "what": "Canadian land mobile licences with site and frequency. ZIP.",
    "what_it": "Licenze radio mobili terrestri del Canada con sito e frequenza. ZIP.",
    "size_bytes": 45785316,
-   "licence": "not verified: the download page states no licence",
-   "licence_it": "non verificata: la pagina di scarico non indica una licenza",
+   "licence": "Open Government Licence - Canada: the dataset page of open.canada.ca (publisher ISED, updated monthly) states it; the download page of ISED itself states none. Attribution: Contains information licensed under the Open Government Licence - Canada. The licence does not grant any right to use personal information, so licences of private individuals are not shown",
+   "licence_it": "Open Government Licence - Canada: la scheda dei dati su open.canada.ca (editore ISED, aggiornata ogni mese) la indica; la pagina di scarico di ISED non ne indica nessuna. Attribuzione: Contains information licensed under the Open Government Licence - Canada. La licenza non da' diritto di usare dati personali, quindi le licenze di privati non sono mostrate",
    "used_by": ["radio_networks_near"],
-   "read_by": [],
+   "read_by": ["radio_networks_near"],
    "snapshot": {"date": "2026-12-09", "last_modified": "Tue, 01 Dec 2026 03:07:00 GMT", "bytes": 45785316, "sha256": "4384355844af5e5ef5fbf421070d1dfefcb4e0e9ef77de4586cbaf2f6459252f"}
   },
   {

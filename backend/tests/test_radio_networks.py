@@ -373,10 +373,10 @@ def test_the_register_of_the_points_country_is_named_with_link_weight_licence_an
 def test_a_register_on_disk_is_said_to_be_there_but_not_read_yet(net, tmp_path):
     folder = tmp_path / "radio_dati"
     folder.mkdir()
-    (folder / "ised-TAFL_LandMobile.zip").write_bytes(b"x")
-    _at(net, "Toronto", "Canada")
-    nc = rn.networks_near(43.65, -79.38, 20)["not_covered"]
-    assert "ised_tafl is on disk but radio_networks_near does not read it yet" in nc and "missing ised_tafl" not in nc
+    (folder / "fcc-uls-l_LMpriv.zip").write_bytes(b"x")
+    _at(net, "New York", "United States")
+    nc = rn.networks_near(40.71, -74.0, 20)["not_covered"]
+    assert "fcc_uls_lmpriv is on disk but radio_networks_near does not read it yet" in nc and "missing fcc_uls_lmpriv" not in nc
 
 
 def test_when_the_country_is_unknown_every_register_is_named_with_its_country(net):

@@ -8,7 +8,9 @@ Fonti senza chiave, una richiesta alla volta per fonte, con cache e un User-Agen
 - RadioID (ponti DMR radioamatoriali), per citta' del punto: l'elenco non ha coordinate.
 - Ofcom (Regno Unito, T45): il registro delle licenze letto dal file su disco (radio_dati), solo organizzazioni; le
   licenze di persone fisiche si contano e non si mostrano.
-Fuori da queste fonti: gli altri registri delle licenze (FCC ULS, ISED sono file grandi, non scaricati) e gli
+- ISED (Canada, T45): il registro SMS mobile terrestre dal file su disco, tramite un indice per zona (radio_ised) che
+  si costruisce la prima volta; stesse regole sulle persone.
+Fuori da queste fonti: FCC ULS (file grande, non scaricato) e gli
 scanner (OpenMHz, RadioReference: chiave o blocco). Un elenco vuoto qui NON dice che in zona non ci sia niente:
 una fonte che non risponde e' scritta come errore, mai come zona vuota.
 """
@@ -27,7 +29,7 @@ from typing import Any
 import requests
 
 from services.near_summary import _center, _clean
-from services import radio_ofcom
+from services import radio_ised, radio_ofcom
 from services.radio_band_plan import RETE_PRIVATE, RETE_PUBLIC, RETE_UNKNOWN, rete_fields
 from services.radio_receive import _number
 
@@ -44,7 +46,7 @@ CACHE_TTL_S = 3600.0
 COOLDOWN_S = 60.0  # dopo un errore la fonte non si richiama per un minuto
 MIN_GAP_S = {"osm": 5.0, "radioid": 3.0, "nominatim": 1.1}
 SOURCES_ENV = "RADIO_NETWORKS_SOURCES"  # elenco separato da virgole; vuoto = spento
-SOURCE_NAMES = ("osm", "radioid", "ofcom")
+SOURCE_NAMES = ("osm", "radioid", "ofcom", "ised")
 FREQ_CAP = 30  # frequenze per elenco e per licenza (trasmette, riceve, altre); il resto e' contato in `frequencies_more`
 OFCOM_BOX = (49.5, 61.5, -9.0, 2.5)  # lat min, lat max, lng min, lng max: fuori da qui il registro Ofcom non si legge
 OFCOM_ID = "ofcom_wtr"
@@ -59,6 +61,17 @@ OFCOM_PRODUCTS: dict[str, tuple[str | None, str]] = {
     **{name: ("ports", RETE_UNKNOWN) for name in ("AIS", "Maritime Navaids and Radar", "CSR Marina", "CSR UK", "CSR International",
                                                   "Coastal Station Radio (UK) Area Defined", "Coastal Station Radio (Int.) Area Defined", "Maritime Suppliers")},
 }
+
+CANADA_BOX = (41.6, 83.2, -141.1, -52.5)  # lat min, lat max, lng min, lng max: fuori da qui il registro ISED non si legge
+ISED_ID = "ised_tafl"
+ISED_URL = "https://open.canada.ca/data/en/dataset/508040d7-6fa9-46e4-afbc-aa61f3ca317e"
+ISED_LICENCE = ("Open Government Licence - Canada (stated on the dataset page of open.canada.ca, publisher ISED). Contains information licensed under the "
+                "Open Government Licence - Canada. The licence does not grant any right to use personal information: licences of private individuals are not shown")
+# il registro non ha il settore: public_safety viene dal NOME del titolare (e la riga lo dice), tutto il resto e' "companies" (radio privata con licenza)
+_PUBLIC_SAFETY_NAME = re.compile(
+    r"\b(police|rcmp|gendarmerie royale|firefighters?|incendie|pompiers?|ambulances?|paramedics?|search and rescue|sauvetage|"
+    r"fire (?:department|dept|service|services|protection|rescue|district|brigade|authority)|(?:volunteer|rural|municipal) fire|"
+    r"emergency (?:medical|management|measures|response)|urgences?)\b|s\S{1,2}ret\S{1,2} du qu", re.I)
 
 CATEGORIES = ("public_safety", "railways", "airports", "companies", "amateur", "ports", "utilities", "transport", "security", "cb", "broadcast")
 _ALIASES = {
@@ -365,17 +378,28 @@ def _in_ofcom_box(lat: float, lng: float) -> bool:
     return OFCOM_BOX[0] <= lat <= OFCOM_BOX[1] and OFCOM_BOX[2] <= lng <= OFCOM_BOX[3]
 
 
+def _in_canada_box(lat: float, lng: float) -> bool:
+    return CANADA_BOX[0] <= lat <= CANADA_BOX[1] and CANADA_BOX[2] <= lng <= CANADA_BOX[3]
+
+
+def _freq_fields(lists: dict[str, set[float]]) -> tuple[dict[str, list[float]], int]:
+    """Per list (transmit_mhz...) the first FREQ_CAP frequencies in MHz, and how many more there are (`frequencies_more`)."""
+    out, more = {}, 0
+    for name, found in lists.items():
+        mhz = sorted(found)
+        if mhz:
+            out[name] = mhz[:FREQ_CAP]
+        more += max(0, len(mhz) - FREQ_CAP)
+    return out, more
+
+
 def _ofcom_row(rec: dict[str, Any]) -> dict[str, Any]:
     """One Ofcom licence (one operator, its sites inside the radius, its frequencies) as a network row."""
     product = rec["product"] or "unspecified"
     category, rete = OFCOM_PRODUCTS.get(product, (None, RETE_UNKNOWN))
     nearest_site, nearest_km = min(rec["sites"].items(), key=lambda kv: kv[1])
-    lists, more = {}, 0
-    for key, name in (("tx", "transmit_mhz"), ("rx", "receive_mhz"), ("other", "other_mhz")):
-        mhz = sorted({round(hz / 1e6, 6) for hz in rec[key]})
-        if mhz:
-            lists[name] = mhz[:FREQ_CAP]
-        more += max(0, len(mhz) - FREQ_CAP)
+    lists, more = _freq_fields({name: {round(hz / 1e6, 6) for hz in rec[key]}
+                                for key, name in (("tx", "transmit_mhz"), ("rx", "receive_mhz"), ("other", "other_mhz"))})
     codes = sorted(rec["emissions"])
     verdicts = {_digital_from_designator(code[:7]) for code in codes}
     digital = verdicts.pop() if len(verdicts) == 1 and None not in verdicts else None
@@ -388,16 +412,22 @@ def _ofcom_row(rec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """The licences of the Ofcom register with a site in the zone, read from the file on disk (T45). No file: the source is down, said."""
+def _register_file(item_id: str, label: str, where: str):
+    """The file of a national register when it is complete on disk. No file: the source is down, said."""
     from services import radio_dati
 
     try:
-        path = radio_dati.item_file(OFCOM_ID)
+        path = radio_dati.item_file(item_id)
     except Exception:  # un registro dati illeggibile non deve far cadere il comando
         raise SourceDown("registry_unreadable", "the registry of optional data files could not be read: ask the operator to check radio_dati") from None
     if path is None:
-        raise SourceDown("not_on_disk", "the Ofcom register file is not on this machine, so the licences of this UK zone are missing (see not_covered for how to load it)")
+        raise SourceDown("not_on_disk", f"the {label} register file is not on this machine, so the licences of this {where} zone are missing (see not_covered for how to load it)")
+    return path
+
+
+def _ofcom_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The licences of the Ofcom register with a site in the zone, read from the file on disk (T45). No file: the source is down, said."""
+    path = _register_file(OFCOM_ID, "Ofcom", "UK")
     try:
         zone = radio_ofcom.read_zone(path, lat, lng, radius_km)
     except OSError:
@@ -426,6 +456,50 @@ def _say_uk_only(results: list[tuple[list[dict[str, Any]], dict[str, Any]]]) -> 
         if meta.get("name") == "ofcom" and meta.get("ok"):
             meta["coverage"] = (f"UK licences only: the point is in {country}, whose own licences are not in this register (its box also covers part of Ireland and the French coast); "
                                 + meta["coverage"])
+
+
+def _ised_row(rec: dict[str, Any]) -> dict[str, Any]:
+    """One ISED licensee (its sites inside the radius, its frequencies) as a network row."""
+    operator = _clean(rec["operator"], 80)
+    safety = bool(_PUBLIC_SAFETY_NAME.search(operator))
+    nearest_site, nearest_km = min(rec["sites"].items(), key=lambda kv: kv[1])
+    lists, more = _freq_fields({"transmit_mhz": {round(m, 6) for m in rec["tx"]}, "receive_mhz": {round(m, 6) for m in rec["rx"]}})
+    kinds = rec["analog_digital"]
+    dbw = rec["erp_dbw"]
+    return {
+        "id": f"ised:{rec['account']}", "name": f"ISED licensee {rec['account']}: land mobile", "kind": "ised_licence",
+        "category": "public_safety" if safety else "companies", "category_basis": "licensee name" if safety else None, **rete_fields(RETE_PRIVATE),
+        "operator": operator or None, "product": "land mobile" + (": " + ", ".join(sorted(rec["services"])) if rec["services"] else ""),
+        "digital": {"D": True, "A": False}.get(next(iter(kinds))) if len(kinds) == 1 else None, "encrypted": None,
+        "province": ", ".join(sorted(rec["provinces"])[:3]) or None, "sites": len(rec["sites"]), "distance_km": nearest_km,
+        "lat": nearest_site[0], "lng": nearest_site[1], **lists, "frequencies_more": more or None,
+        "channel_khz": sorted({round(w, 4) for w in rec["widths_khz"]})[:5] or None, "emission": sorted(rec["emissions"])[:5] or None,
+        "erp_w_max": round(10 ** (dbw / 10), 3) if dbw is not None else None, "callsigns": sorted(rec["callsigns"])[:5] or None,
+        "operation_radius_km": rec["radius_km"], "source": "ised", "source_url": ISED_URL, "works_now": None,
+    }
+
+
+def _ised_networks(lat: float, lng: float, radius_km: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The licensees of the ISED register with a site in the zone, read through the index next to the file (T45). No file or no index yet: the source is down, said."""
+    path = _register_file(ISED_ID, "ISED", "Canadian")
+    try:
+        zone = radio_ised.read_zone(path, lat, lng, radius_km)
+    except radio_ised.IndexNotReady as exc:
+        raise SourceDown(f"index_{exc.reason}", str(exc)) from None
+    except OSError:
+        raise SourceDown("unreadable", "the ISED register file could not be read") from None
+    except ValueError as exc:
+        raise SourceDown("bad_format", str(exc)) from None
+    rows = [_ised_row(rec) for rec in zone["licensees"]]
+    meta = {"name": "ised", "ok": True, "provider": "ISED Canada Spectrum Management System, land mobile authorization data (file on this machine)",
+            "licence": ISED_LICENCE, "file_saved": zone["file_date"], "index_built": zone["index_built"], "elements": len(rows),
+            "private_hidden": zone["private_hidden"], "private_probable_hidden": zone["private_probable_hidden"],
+            "register_rows_without_coordinates": zone["without_coordinates"], "register_rows_not_in_force": zone["not_in_force"],
+            "coverage": "one row per licensee, with the sites inside the radius and its frequencies; only licences in force (granted or authorized); every row is companies "
+                        "(private licensed radio: the register has no sector and holds businesses, municipalities, schools and utilities) except public_safety, "
+                        "which is read from the holder's name (police, fire, ambulance, rescue, emergency) and marked with category_basis; a holder whose name looks "
+                        "like a person's is hidden and counted, which also hides a firm named like a person, while a person written like a firm stays listed"}
+    return rows, meta
 
 
 def _not_covered(country: str | None) -> str:
@@ -476,6 +550,8 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
             jobs.append(pool.submit(_run, "radioid", _radioid_networks, lat, lng))
         if "ofcom" in names and _in_ofcom_box(lat, lng):
             jobs.append(pool.submit(_run, "ofcom", _ofcom_networks, lat, lng, radius))
+        if "ised" in names and _in_canada_box(lat, lng):
+            jobs.append(pool.submit(_run, "ised", _ised_networks, lat, lng, radius))
         results = [j.result() for j in jobs]
     _say_uk_only(results)
     rows = [row for part, _ in results for row in part]
@@ -531,9 +607,10 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
     if hidden:
         notes.append(f"{hidden} licences of private individuals (or marked not publishable in the register, or with a holder name that looks like a person's) in this zone are not shown (personal data: counted, not listed)"
                      + (f"; {probable} of them are hidden only because the holder name looks like a person's, so some real organisations may be among them" if probable else ""))
-    unplaced = max((s.get("register_rows_without_coordinates") or 0 for s in sources), default=0)
-    if unplaced:
-        notes.append(f"{unplaced} rows of the Ofcom register have no coordinates (area and mobile licences): they cannot be placed in a zone and are not listed here")
+    for s in sources:
+        if s.get("register_rows_without_coordinates"):
+            label, what = {"ofcom": ("Ofcom", "area and mobile licences"), "ised": ("ISED", "mostly mobile units")}[s["name"]]
+            notes.append(f"{s['register_rows_without_coordinates']} rows of the {label} register have no coordinates ({what}): they cannot be placed in a zone and are not listed here")
     if any(r.get("frequencies_more") for r in page):
         notes.append(f"some licences list only their first {FREQ_CAP} frequencies per list: the count of the others is in `frequencies_more`, the full list is in the register file under that licence number")
     if want_cat in NO_DATA_CATEGORIES and not (want_cat == "ports" and any(s["name"] == "ofcom" and s["ok"] for s in sources)):
