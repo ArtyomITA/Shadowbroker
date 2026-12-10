@@ -182,6 +182,9 @@ VIEW_COMMANDS = frozenset({
     # Vergilius D7a: seleziona un ricevitore pubblico e prepara la sintonia nel pannello SDR TRACKER. Non apre
     # finestre e non ascolta: l'ascolto parte solo dal clic TUNE IN dell'utente (consenso KiwiSDR compreso).
     "tune_sdr",
+    # Vergilius D7a: apre nel cruscotto una telecamera pubblica (id da find_cameras) e da' al modello l'immagine ferma,
+    # cosi' guarda invece di dedurre. Solo vista e solo lettura: niente scrittura, niente invio.
+    "open_camera",
 })
 
 
@@ -2469,6 +2472,22 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
             push_agent_action(action)
             result["delivery"] = "best_effort_dashboard_poll"
         return {"ok": True, "data": result}
+
+    if cmd == "open_camera":
+        from services.camera_open import open_camera
+        try:
+            result = open_camera(args.get("id"))
+        except ValueError as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except LookupError as exc:
+            return {"ok": False, "detail": str(exc)}
+        except RuntimeError:  # l'indice delle telecamere si sta ancora caricando
+            return {"ok": False, "detail": "the camera index is still loading, try again in a minute"}
+        from routers.ai_intel import push_agent_action
+        push_agent_action(result["action"])
+        data = result["data"]
+        data.update({"queued": True, "displayed": False, "delivery": "best_effort_dashboard_poll"})
+        return {"ok": True, "data": data}
 
     if cmd == "sar_watch_anomaly":
         from services.sar.sar_config import openclaw_enabled as _sar_openclaw_enabled

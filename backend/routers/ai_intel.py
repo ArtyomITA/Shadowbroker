@@ -2677,6 +2677,17 @@ async def agent_tool_manifest(request: Request):
                 "returns": "{requested: true, listening: false, receiver, url, f, freq_khz, mode, plan, in_plan, plan_note? (not in the plan), rete, rete_note?, note, delivery} or {requested: false, reason: above_kiwisdr_range, note, rete...}",
             },
             {
+                "name": "open_camera",
+                "type": "view",
+                "description": "Open a public camera in the dashboard (the same window as a click on the map) and get the still picture back, so you can look at it. "
+                               "Take the id from find_cameras. Only still pictures come back (`image`); a clip or a live stream opens for the operator but returns no picture "
+                               "(`image` is null and the note says to describe nothing you have not seen). Never describe traffic or weather unless `image` is there. Read-only. View-only: allowed on the restricted tier.",
+                "parameters": {
+                    "id": {"type": "string", "required": True, "description": "The camera id returned by find_cameras"},
+                },
+                "returns": "{queued: true, displayed: false, camera: {id, name, source, media_type, snapshot}, image: {mime, bytes, base64} | null, image_note, delivery}",
+            },
+            {
                 "name": "get_view_state",
                 "type": "read",
                 "description": "What the operator is looking at on the dashboard map: view bounds, center, zoom, "
@@ -3093,6 +3104,10 @@ async def api_capabilities(request: Request):
                 "tune_sdr": {
                     "args": {"receiver": "str (url from radio_receivers_near)", "freq_khz": "float (0-30 MHz)", "mode": "str (am|amn|sam|usb|lsb|cw|cwn|nbfm, optional)"},
                     "description": "Select a public KiwiSDR receiver in the SDR TRACKER panel with the frequency ready; the operator presses TUNE IN to listen (requested, never listening). View-only (any tier); receive only.",
+                },
+                "open_camera": {
+                    "args": {"id": "str (camera id from find_cameras)"},
+                    "description": "Open a public camera in the dashboard and get its still picture back (image: {mime, bytes, base64}, null for clips and streams: then say you have not looked). View-only (any tier); read-only.",
                 },
                 "get_view_state": {
                     "args": {},

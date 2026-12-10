@@ -31,6 +31,7 @@ LATENCY_TIER_MS: dict[str, int] = {
     "select_entity": 30,
     "clear_selection": 5,
     "tune_sdr": 30,
+    "open_camera": 20000,
     "find_flights": 25,
     "find_ships": 25,
     "find_entity": 30,

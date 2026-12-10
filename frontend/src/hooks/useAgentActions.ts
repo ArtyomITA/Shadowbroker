@@ -18,6 +18,8 @@
  *   - `tune_sdr`  (D7a) select a public KiwiSDR receiver in the SDR TRACKER with a
  *     frequency and mode ready. It only REQUESTS the tuning: nothing is opened and
  *     nothing is heard until the operator presses TUNE IN (consent included).
+ *   - `open_camera`  (D7a) open a public camera in the same fullscreen window a click on the map opens.
+ *     The picture for the model travels in the command answer, not here.
  *   - The request stays open for up to 20 seconds and returns immediately when
  *     an action arrives, so delivery no longer waits for a timer tick.
  */
@@ -67,6 +69,24 @@ interface AgentAction {
   sdr?: Partial<KiwiSDR>;
   freq_khz?: number;
   mode?: string;
+  // open_camera (D7a): what the camera window needs (the id is `id`, the name is `name`)
+  source_agency?: string;
+  media_url?: string;
+  media_type?: string;
+}
+
+/** The camera the agent opened; the shape the fullscreen camera window already reads from a clicked camera. */
+export interface AgentCamera {
+  id: string;
+  name: string;
+  source_agency: string;
+  media_url: string;
+  media_type: string;
+}
+
+/** Views the agent can ask for besides the map moves: one object so the positional list stops growing. */
+export interface AgentViewCallbacks {
+  openCamera?: (camera: AgentCamera) => void;
 }
 
 export interface AgentEntitySelection {
@@ -87,6 +107,19 @@ function tunedSdr(action: AgentAction): KiwiSDR | null {
   if (typeof sdr.lat !== 'number' || typeof sdr.lon !== 'number' || !Number.isFinite(sdr.lat) || !Number.isFinite(sdr.lon)) return null;
   if (typeof sdr.name !== 'string' || typeof sdr.url !== 'string' || !/^https?:\/\//i.test(sdr.url)) return null;
   return { ...sdr, lat: sdr.lat, lon: sdr.lon, name: sdr.name, url: sdr.url, tune };
+}
+
+/** The camera the agent named; null when anything does not look right (the address must be http or https). */
+function openedCamera(action: AgentAction): AgentCamera | null {
+  const { id, name, source_agency: agency, media_url: url, media_type: type } = action;
+  if (typeof id !== 'string' || !id || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
+  return {
+    id,
+    name: typeof name === 'string' ? name : '',
+    source_agency: typeof agency === 'string' ? agency : '',
+    media_url: url,
+    media_type: typeof type === 'string' && type ? type : 'image',
+  };
 }
 
 const LONG_POLL_MS = 20_000;
@@ -111,6 +144,7 @@ const REPLAY_RECENT_S = 90;
  * @param onClearSelection — agent wants to close the open card.
  * @param onTuneSdr — agent asks for a receiver tuned on a frequency (the SDR TRACKER shows it;
  *   the operator presses TUNE IN to listen). `sdr.tune` carries the validated tuning.
+ * @param views — D7a views: `openCamera` opens a public camera window.
  */
 export function useAgentActions(
   onShowImage: (coords: { lat: number; lng: number }) => void,
@@ -122,6 +156,7 @@ export function useAgentActions(
   onSelectEntity?: (entity: AgentEntitySelection) => void,
   onClearSelection?: () => void,
   onTuneSdr?: (sdr: KiwiSDR) => void,
+  views?: AgentViewCallbacks,
 ) {
   const onShowImageRef = useRef(onShowImage);
   onShowImageRef.current = onShowImage;
@@ -139,6 +174,8 @@ export function useAgentActions(
   onClearSelectionRef.current = onClearSelection;
   const onTuneSdrRef = useRef(onTuneSdr);
   onTuneSdrRef.current = onTuneSdr;
+  const viewsRef = useRef(views);
+  viewsRef.current = views;
 
   const cursorRef = useRef(-1);
 
@@ -175,6 +212,9 @@ export function useAgentActions(
       } else if (action.action === 'tune_sdr') {
         const sdr = tunedSdr(action);
         if (sdr) onTuneSdrRef.current?.(sdr);
+      } else if (action.action === 'open_camera') {
+        const camera = openedCamera(action);
+        if (camera) viewsRef.current?.openCamera?.(camera);
       }
     }
   }, []);

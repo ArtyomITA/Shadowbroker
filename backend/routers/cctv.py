@@ -622,6 +622,62 @@ async def cctv_snapshot(request: Request, id: str = Query(..., min_length=1, max
     return await asyncio.to_thread(_proxy_cctv_media_response, request, camera["media_url"])
 
 
+_STILL_MAX_BYTES = 2 * 1024 * 1024  # D7a: l'immagine che open_camera consegna al modello (stesso tetto di Odysseus)
+_STILL_MAGIC = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"), (b"GIF87a", "image/gif"), (b"GIF89a", "image/gif"))
+
+
+class _NoBrowserRequest:
+    """Il canale non ha una richiesta del browser: niente Range/If-None-Match da inoltrare alla telecamera."""
+
+    headers: dict = {}
+
+
+def fetch_still_bytes(target_url: str, max_bytes: int = _STILL_MAX_BYTES) -> tuple[bytes, str]:
+    """Vergilius D7a: UNA immagine ferma di una telecamera per il canale, (byte, mime), al piu' `max_bytes`.
+
+    Stessi profili e stessa lista di host di /api/cctv/snapshot (`_fetch_cctv_upstream_response` ricontrolla ogni
+    redirect). Il tipo lo decidono i byte, non l'intestazione: JPEG, PNG, GIF o WebP, altrimenti 415. Alza
+    HTTPException come gli endpoint; il chiamante la trasforma in un testo.
+    """
+    from urllib.parse import urlparse
+
+    parsed = urlparse(target_url)
+    if parsed.scheme not in ("http", "https") or not _cctv_host_allowed(parsed.hostname) or not _cctv_path_allowed(parsed):
+        raise HTTPException(status_code=403, detail="Camera host not allowed")
+    profile = _cctv_proxy_profile_for_url(target_url)
+    resp = _fetch_cctv_upstream_response(_NoBrowserRequest(), target_url, profile)
+    if profile.name == "txdot-snapshot":  # TxDOT risponde JSON con il JPEG in base64
+        data = bytes(_decode_txdot_snapshot(resp, profile).body)
+    else:
+        try:
+            ctype = str(_infer_cctv_media_type_from_url(target_url, resp.headers.get("Content-Type", "application/octet-stream")))
+            ctype = ctype.split(";", 1)[0].strip().lower()
+            if not ctype.startswith("image/") or ctype == "image/svg+xml":
+                raise HTTPException(status_code=415, detail="Upstream did not return a still picture")
+            try:
+                dichiarata = int(resp.headers.get("Content-Length") or 0)
+            except ValueError:  # intestazione rotta: vale il tetto sulla lettura qui sotto
+                dichiarata = 0
+            if dichiarata > max_bytes:
+                raise HTTPException(status_code=413, detail=f"Picture over {max_bytes // (1024 * 1024)} MB")
+            buf = bytearray()
+            for chunk in resp.iter_content(chunk_size=65536):
+                buf += chunk
+                if len(buf) > max_bytes:
+                    raise HTTPException(status_code=413, detail=f"Picture over {max_bytes // (1024 * 1024)} MB")
+            data = bytes(buf)
+        finally:
+            resp.close()
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"Picture over {max_bytes // (1024 * 1024)} MB")
+    for magic, mime in _STILL_MAGIC:
+        if data.startswith(magic):
+            return data, mime
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return data, "image/webp"
+    raise HTTPException(status_code=415, detail="Upstream bytes are not a picture")
+
+
 _CLIP_MAX_BYTES = 8 * 1024 * 1024  # le clip ASPI pesano ~1 MB; una clip da 200 MB non passa
 
 

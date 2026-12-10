@@ -102,7 +102,7 @@ describe('kiwiTune', () => {
 describe('tune_sdr never opens anything by itself', () => {
   it('the dashboard only selects the receiver; the window opens from the operator click, after the consent', () => {
     const page = readSource('app/page.tsx');
-    expect(page).toMatch(/\(sdr\) => setTrackedSdr\(sdr\),\s*\);/);
+    expect(page).toMatch(/\(sdr\) => setTrackedSdr\(sdr\),\s*(\{|\);)/); // D7a: the views object follows
     expect(page).not.toMatch(/window\.open/);
 
     const panel = readSource('components/WorldviewLeftPanel.tsx');

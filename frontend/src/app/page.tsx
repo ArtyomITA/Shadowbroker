@@ -706,6 +706,18 @@ function DashboardCore() {
     // Vergilius D7a: the agent requested a receiver tuned on a frequency. The SDR TRACKER shows it;
     // nothing is opened and nothing is heard until the operator presses TUNE IN.
     (sdr) => setTrackedSdr(sdr),
+    {
+      // Vergilius D7a: the agent opened a public camera. Same selection a click on the camera gives, so the
+      // same fullscreen window opens; the backend already resolved the id in the camera index.
+      openCamera: (cam) =>
+        setSelectedEntity({
+          id: cam.id,
+          type: 'cctv',
+          name: cam.name,
+          media_url: cam.media_url,
+          extra: { id: cam.id, type: 'cctv', name: cam.name, source_agency: cam.source_agency, media_url: cam.media_url, media_type: cam.media_type },
+        }),
+    },
   );
   // Vergilius (scheda 60): tell the backend what the operator is looking at.
   useViewStatePush(selectedEntity, activeLayers, secondaryBootReady);
