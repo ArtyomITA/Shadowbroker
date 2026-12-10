@@ -211,7 +211,7 @@ def _fetch(item: dict[str, Any], folder: Path) -> None:
     opener = urllib.request.build_opener(_SameHosts(item["hosts"]))
     for attempt in (0, 1):
         have = part.stat().st_size if part.is_file() else 0
-        headers = {"User-Agent": UA, **({"Range": f"bytes={have}-"} if have else {})}
+        headers = {"User-Agent": UA, "Accept": "*/*", **({"Range": f"bytes={have}-"} if have else {})}  # data.fcc.gov (Akamai) refuses a request with no Accept: 403
         try:
             resp = opener.open(urllib.request.Request(item["download_url"], headers=headers), timeout=TIMEOUT_S)
         except urllib.error.HTTPError as exc:

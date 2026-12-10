@@ -202,6 +202,7 @@ def test_download_ok_writes_file_sidecar_and_hash(srv, tmp_path):
     assert meta["sha256"] == hashlib.sha256(BODY).hexdigest() and meta["bytes"] == len(BODY)
     assert meta["url"].endswith("/file") and meta["last_modified"].startswith("Wed, 09 Dec 2026") and meta["retrieved_at"].endswith("Z")
     assert Srv.seen[0]["User-Agent"] == rd.UA  # User-Agent onesto, sempre
+    assert Srv.seen[0]["Accept"] == "*/*"  # data.fcc.gov risponde 403 a chi non manda Accept
     assert rd.item_state(item(srv.server_port), tmp_path)["state"] == "present"
 
 
