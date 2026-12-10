@@ -1076,7 +1076,7 @@ function DashboardCore() {
                 />
 
                 <div
-                  className="pointer-events-auto bg-[#0a0a0a]/90 border border-cyan-900/40 px-6 py-2 flex items-center gap-6 border-b-2 border-b-cyan-800 cursor-pointer backdrop-blur-sm"
+                  className="pointer-events-auto bg-[#0a0a0a]/90 border border-cyan-900/40 px-6 py-2 flex items-center gap-6 border-b-2 border-b-cyan-800 cursor-pointer backdrop-blur-sm whitespace-nowrap max-w-[calc(100vw-1.5rem)] max-[1100px]:flex-wrap max-[1100px]:justify-center max-[1100px]:gap-x-4 max-[1100px]:gap-y-1 max-[1100px]:px-3"
                   onClick={cycleStyle}
                 >
                   {/* Coordinates */}
@@ -1092,7 +1092,7 @@ function DashboardCore() {
                   </div>
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)]" />
+                  <div className="w-px h-6 bg-[var(--border-primary)] max-[1100px]:hidden" />
 
                   {/* Location name */}
                   <div className="flex flex-col items-center min-w-[180px] max-w-[320px]">
@@ -1105,7 +1105,7 @@ function DashboardCore() {
                   </div>
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)]" />
+                  <div className="w-px h-6 bg-[var(--border-primary)] max-[1100px]:hidden" />
 
                   {/* Style preset (compact) */}
                   <div className="flex flex-col items-center">
@@ -1118,7 +1118,7 @@ function DashboardCore() {
                   </div>
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)]" />
+                  <div className="w-px h-6 bg-[var(--border-primary)] max-[1100px]:hidden" />
 
                   {/* Space Weather */}
                   {(() => {
@@ -1147,7 +1147,7 @@ function DashboardCore() {
                   })()}
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)]" />
+                  <div className="w-px h-6 bg-[var(--border-primary)] max-[1100px]:hidden" />
 
                   {/* Feed Health */}
                   <div className="flex items-center gap-3">
