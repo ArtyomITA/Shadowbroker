@@ -94,7 +94,7 @@ export default function GtTopAlertsStrip({
                   {alert.regionLabel}
                 </span>
                 {alert.ignition && (
-                  <span className="shrink-0 border border-orange-700/50 px-1 text-[8px] font-mono text-orange-300">
+                  <span className="shrink-0 border border-orange-700/50 px-1 text-[9px] font-mono text-orange-300">
                     {t('gtAlerts.ignition')}
                   </span>
                 )}

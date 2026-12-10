@@ -427,7 +427,7 @@ function MarketModal({
                         style={{ width: `${(data.picks / maxPicks) * 100}%` }}
                       />
                     </div>
-                    <span className="text-[8px] font-mono text-[var(--text-muted)] w-24 text-right">
+                    <span className="text-[9px] font-mono text-[var(--text-muted)] w-24 text-right">
                       {data.picks} pick{data.picks !== 1 ? 's' : ''}
                       {data.staked > 0 ? ` · ${data.staked.toFixed(1)} REP` : ''}
                     </span>

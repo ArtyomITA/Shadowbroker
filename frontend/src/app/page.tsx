@@ -953,7 +953,7 @@ function DashboardCore() {
               >
                 {leftOpen ? <ChevronLeft size={10} /> : <ChevronRight size={10} />}
                 <span
-                  className="text-[7px] font-mono tracking-[0.2em] font-bold"
+                  className="text-[9px] font-mono tracking-[0.2em] font-bold"
                   style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
                 >
                   {t('nav.layers')}
@@ -973,7 +973,7 @@ function DashboardCore() {
               >
                 {rightOpen ? <ChevronRight size={10} /> : <ChevronLeft size={10} />}
                 <span
-                  className="text-[7px] font-mono tracking-[0.2em] font-bold"
+                  className="text-[9px] font-mono tracking-[0.2em] font-bold"
                   style={{ writingMode: 'vertical-rl' }}
                 >
                   {t('nav.intel')}

@@ -157,7 +157,7 @@ export function CarrierLabels({ ships, inView, interpShip }: CarrierLabelsProps)
                 [[{s.name}]]
               </div>
               {s.estimated && (
-                <div style={{ color: '#ff6644', fontSize: '8px', letterSpacing: '1.5px' }}>
+                <div style={{ color: '#ff6644', fontSize: '10px', letterSpacing: '1px' }}>
                   EST. POSITION — OSINT
                 </div>
               )}
