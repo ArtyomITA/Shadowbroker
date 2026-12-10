@@ -353,6 +353,8 @@ def test_a_row_the_register_marks_not_publishable_is_sure_not_probable(folder):
     write_csv(folder, [line("59/3", company="Acme Taxis Limited", publishable="No")])
     meta = ask()["sources"][0]
     assert meta["private_hidden"] == 1 and meta["private_probable_hidden"] == 0
+    note = ask()["note"]
+    assert "1 licences of private individuals" in note and "hidden only because" not in note  # nessuna nascosta per la sola forma: la frase del rischio non c'e'
 
 
 def test_the_coverage_says_uk_only_when_the_point_is_not_in_the_united_kingdom(folder, monkeypatch):

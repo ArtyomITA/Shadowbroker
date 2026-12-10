@@ -1,9 +1,9 @@
 """Radio, T45: quando il nome di un titolare di licenza sembra quello di una persona fisica (Ofcom e ISED).
 
 I registri nazionali hanno un campo cognome solo a volte (Ofcom) o mai (ISED): per il resto un nome di persona e' scritto come una
-ragione sociale. La regola e' per FORMA del nome: due-quattro parole di sole lettere, o "Cognome, Nome", o un nome commerciale di persona
-("X dba Y"), senza parole da ente (Ltd, Inc, City, Police...). E' una stima, in tutti e due i versi: una ditta con un nome da persona
-("International Paper") e' nascosta anche lei, una persona scritta come ditta ("Joel & Crystal Rorquist") resta elencata. Chi la usa
+ragione sociale. La regola e' per FORMA del nome: due-quattro parole di sole lettere, o "Cognome, Nome", o una coppia ("Ken & Sue Atkin": tre-sei parole
+con & o /), o un nome commerciale di persona ("X dba Y"), senza parole da ente (Ltd, Inc, City, Police...). E' una stima, in tutti e due i versi: una ditta con un nome da persona
+("International Paper") e' nascosta anche lei, una persona scritta con una cifra o un recapito ("Roger Tremblay Box 282") resta elencata. Chi la usa
 conta i nascosti a parte (`private_probable_hidden`) e lo dice. Stdlib."""
 
 from __future__ import annotations
@@ -37,11 +37,12 @@ _ORG_WORD = re.compile(
     r"research|electronics|chemicals|beverages|dairy|salads|constabulary|institution|ports|nhs|uk|gb|hmp|mbc|office|estate|estates|pastors|wildlife|opera|survey|"
     r"ferry|ferries|harbour|harbor|commissioners|commissioner|trustees|taxis|cars|horses|recycling|coastwatch|sailing|sailability|charity|developments|fibres|"
     r"fibers|facilities|management|maintenance|homes|student|students|retail|crime|operation|adventure|holidays|creative|wardens|arena|railways|airways|marine|"
-    r"racing|hire|cleaning|bank|hotels|bbc|cyngor|comhairle|ysgol|coleg|academies|laboratory|processors|restaurants|cruises|aquadrome|maltings|europe|european|league|arts|international|global|royal|national|british|overseas|gmbh|ag|as|ab|oy|spa|srl|bv|sas|nv|cyf|cic|cio|toa|cabs|garden|gardens|hub|team|aquatic|"
+    r"racing|hire|cleaning|a/s|i/s|k/s|associates|partners|partner|son|cattle|gravel|iron|metal|tool|die|machine|fabrication|welding|drilling|blasting|rigging|crane|truss|liquor|lotteries|affairs|inn|suites|revenue|customs|chapter|plastics|snowblowing|removal|harvesting|entertainment|sports|railroad|cable|telephone|archives|museums|commons|towns|metro|nursery|trees|meats|building|component|realty|bank|hotels|bbc|cyngor|comhairle|ysgol|coleg|academies|laboratory|processors|restaurants|cruises|aquadrome|maltings|europe|european|league|arts|international|global|royal|national|british|overseas|gmbh|ag|as|ab|oy|spa|srl|bv|sas|nv|cyf|cic|cio|toa|cabs|garden|gardens|hub|team|aquatic|"
     r"du|des|de|d(?=')|la|le|les|au|aux|en|sur|of|the|and|et|for)\b",  # le ultime: particelle di un nome di ente ("Surete du Quebec"), non di una persona
     re.I)
 _SOLE_TRADER = re.compile(r"(?<!\w)(dba|d/b/a|obo|o/a|c/o|t/a)(?!\w)", re.I)  # "X dba Y", "X obo Y": una persona che opera sotto un nome
 _FFFD = "�"
+_COUPLE = re.compile(r"\s*[&/]\s*")  # "Ken & Sue Atkin", "Dennis Prehn / Corey Prehn": due persone nello stesso nome
 
 
 def _plain(text: str) -> str:
@@ -62,5 +63,6 @@ def looks_like_person(name: str) -> bool:
         return bool(before.strip()) and not _ORG_WORD.search(before) and not re.search(r"[\d&@()#]", before)
     if _ORG_WORD.search(plain) or text.count(",") > 1:  # cifre e simboli (& @ / ( ) #) cadono dopo: non sono lettere di un nome
         return False
-    words = text.replace(",", " ").split()
-    return 2 <= len(words) <= 4 and all(_NAME_WORD.fullmatch(word) for word in words)
+    words = _COUPLE.sub(" ", text.replace(",", " ")).split()
+    low, high = (3, 6) if _COUPLE.search(text) else (2, 4)  # una coppia ha almeno tre parole (due nomi e un cognome)
+    return low <= len(words) <= high and all(_NAME_WORD.fullmatch(word) for word in words)
