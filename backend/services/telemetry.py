@@ -2120,7 +2120,7 @@ def search_news(
         if row.get("summary") and _norm_text(row["summary"]) == _norm_text(row.get("title")):
             row["summary"] = ""  # the same text twice costs characters and says nothing more
         base = _title_key(row.get("title"))
-        key = f"{'place' if row.get('kind') == 'place' else 'row'}:{base}" if base else ""
+        key = f"row:{base}" if base and row.get("kind") != "place" else ""  # two GDELT rows of one place keep their own headlines
         kept = seen.get(key) if key else None
         if kept is None:
             rows.append(row)

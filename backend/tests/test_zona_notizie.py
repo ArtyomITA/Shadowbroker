@@ -153,10 +153,14 @@ def test_old_keys_of_every_row_are_still_there(store):
         assert {"source_layer", "title", "summary", "source", "link", "lat", "lng", "risk_score"} <= set(row)
 
 
-def test_same_place_twice_is_one_place(store):
-    store["gdelt"].append(_gdelt_gaza())
+def test_same_place_twice_stays_two_rows_with_their_own_headlines(store):
+    second = _gdelt_gaza()
+    second["properties"]["_headlines_list"] = ["Only The Second Row Has This Headline"]
+    second["properties"]["_urls_list"] = ["https://www.example.org/second"]
+    store["gdelt"].append(second)
     places = [r for r in telemetry.search_news(query="gaza", limit=50)["results"] if r["title"].startswith("Gaza, Israel")]
-    assert len(places) == 1 and places[0]["repeats"] == 2 and "also_in" not in places[0]
+    assert len(places) == 2 and all("repeats" not in r for r in places)  # merging them would drop the second row's headlines
+    assert places[1]["headlines"][0]["title"] == "Only The Second Row Has This Headline"
 
 
 def test_default_order_is_layer_order_and_matched_counts_everything(store):
