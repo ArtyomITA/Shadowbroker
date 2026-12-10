@@ -94,21 +94,29 @@ const I18nContext = createContext<I18nContextValue>({
   t: (key: string) => resolve(en as unknown as Record<string, unknown>, key),
 });
 
+function detectLocale(): Locale {
+  if (typeof window === 'undefined') return 'en';
+  const saved = localStorage.getItem('sb_locale');
+  if (isLocale(saved)) return saved;
+  // Dentro Odysseus (iframe) il cruscotto segue la lingua della chat: italiano, salvo scelta salvata.
+  if (window.self !== window.top) return 'it';
+  // Auto-detect browser language. Only matches locales we actually
+  // ship — anything else falls through to English.
+  const browserLang = (navigator.language || '').toLowerCase();
+  const match = LOCALES.find((entry) =>
+    entry.code !== 'en' && browserLang.startsWith(entry.code.toLowerCase().split('-')[0]),
+  );
+  return match ? match.code : 'en';
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>(() => {
-    if (typeof window === 'undefined') return 'en';
-    const saved = localStorage.getItem('sb_locale');
-    if (isLocale(saved)) return saved;
-    // Dentro Odysseus (iframe) il cruscotto segue la lingua della chat: italiano, salvo scelta salvata.
-    if (window.self !== window.top) return 'it';
-    // Auto-detect browser language. Only matches locales we actually
-    // ship — anything else falls through to English.
-    const browserLang = (navigator.language || '').toLowerCase();
-    const match = LOCALES.find((entry) =>
-      entry.code !== 'en' && browserLang.startsWith(entry.code.toLowerCase().split('-')[0]),
-    );
-    return match ? match.code : 'en';
-  });
+  // Vergilius: il primo disegno e' sempre 'en', come quello del server. Se
+  // la lingua si leggeva qui (localStorage, iframe) il testo del client
+  // differiva da quello del server: errore React #418 e ridisegno intero.
+  const [locale, setLocale] = useState<Locale>('en');
+  useEffect(() => {
+    setLocale(detectLocale());
+  }, []);
 
   const handleSetLocale = useCallback((newLocale: Locale) => {
     if (!isLocale(newLocale)) return;

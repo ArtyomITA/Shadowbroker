@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider, LOCALES, useTranslation, type Locale } from '@/i18n';
@@ -127,5 +128,23 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('translated').textContent).toBe(
       'this.key.intentionally.does.not.exist',
     );
+  });
+
+  it('first paint is English like the server, saved language comes right after mount', () => {
+    // Vergilius: a saved language read in the initial state made the client
+    // text differ from the server text (React error #418 in the Odysseus frame).
+    localStorage.setItem('sb_locale', 'it');
+    const html = renderToString(
+      <I18nProvider>
+        <Probe keyToRender="settings.title" />
+      </I18nProvider>,
+    );
+    expect(html).toContain('>en<');
+    render(
+      <I18nProvider>
+        <Probe keyToRender="settings.title" />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('locale').textContent).toBe('it');
   });
 });
