@@ -792,7 +792,7 @@ function DashboardCore() {
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1 }}
-              className="absolute top-6 left-6 z-[200] pointer-events-none flex items-center gap-4 hud-zone"
+              className="absolute top-6 left-6 z-[200] pointer-events-none flex items-center gap-4 hud-zone hud-bare"
             >
               <div className="w-8 h-8 flex items-center justify-center">
                 {/* Target Reticle Icon */}
@@ -816,7 +816,7 @@ function DashboardCore() {
             </motion.div>
 
             {/* SYSTEM METRICS TOP LEFT */}
-            <div className="absolute top-2 left-6 text-[11px] font-mono tracking-widest text-cyan-500/50 z-[200] pointer-events-none hud-zone">
+            <div className="absolute top-2 left-6 text-[11px] font-mono tracking-widest text-cyan-500/50 z-[200] pointer-events-none hud-zone hud-bare">
               {t('brand.systemMetrics')}
             </div>
 
@@ -1187,7 +1187,7 @@ function DashboardCore() {
 
         {/* DYNAMIC SCALE BAR — hidden when fullscreen overlays or locate bar are open */}
         {!(selectedEntity?.type === 'region_dossier' && regionDossier?.sentinel2) && selectedEntity?.type !== 'cctv' && selectedEntity?.type !== 'news' && !locateBarOpen && (
-        <div className="absolute bottom-[7rem] left-[23rem] z-[201] pointer-events-auto">
+        <div className="absolute bottom-[7rem] left-[23rem] z-[201] pointer-events-auto hud-bare">
           <ScaleBar
             zoom={mapView.zoom}
             latitude={mapView.latitude}

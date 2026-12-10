@@ -1659,7 +1659,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
       className="w-full flex flex-col pointer-events-none flex-shrink-0"
     >
       {/* Header */}
-      <div className="mb-4 pointer-events-auto">
+      <div className="mb-4 pointer-events-auto hud-bare">
         <div className="text-[9px] text-[var(--text-muted)] font-mono tracking-[0.3em] mb-3 opacity-50">
           TOP SECRET // SI-TK // NOFORN · KH11-4094 OPS-4168
         </div>

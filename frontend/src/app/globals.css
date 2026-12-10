@@ -583,3 +583,21 @@ textarea:disabled {
   background: #ef4444;
   box-shadow: 0 0 4px rgba(239, 68, 68, 0.5);
 }
+
+/* n.12: con la mappa chiara il testo e le linee dell'HUD senza pannello (titolo, metriche, riga FLIR, scala)
+   cadono su grigio medio, contrasto vicino a 1:1. Alone scuro e ciano piu' vivo, solo nel tema chiaro. */
+[data-theme='light'] .hud-bare {
+  filter: drop-shadow(0 0 1.5px rgba(4, 6, 10, 0.95)) drop-shadow(0 0 5px rgba(4, 6, 10, 0.8));
+}
+[data-theme='light']:not([data-hud='matrix']) .hud-bare {
+  --text-muted: rgb(34, 211, 238);
+}
+[data-theme='light'][data-hud='matrix'] .hud-bare {
+  --text-muted: #4ade80;
+}
+[data-theme='light'] .hud-bare.text-cyan-500\/50 {
+  color: rgba(34, 211, 238, 0.95);
+}
+[data-theme='light'] .hud-bare .opacity-50 {
+  opacity: 0.9;
+}
