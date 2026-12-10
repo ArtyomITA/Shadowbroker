@@ -8,12 +8,14 @@ import os
 import sqlite3
 import threading
 import zipfile
+from contextlib import closing
 
 import pytest
 
 from services import radio_dati
 from services import radio_ised
 from services import radio_networks as rn
+from services.radio_persons import PERSON_RULE
 
 MEMBER = "TAFL_LandMobile-LTAF_MobileTerrestre.csv"
 FILE = "ised-TAFL_LandMobile.zip"
@@ -329,6 +331,47 @@ def test_the_index_is_rebuilt_when_the_file_changes(folder):
     assert ask()["sources"][0]["reason"] == "index_building"  # l'indice vecchio non risponde per il file nuovo
     wait_index()
     assert sorted(by_id(ask())) == ["ised:64", "ised:65"]
+
+
+def test_an_index_made_under_another_person_rule_does_not_answer(folder, monkeypatch):
+    # i nomi di persona sono nascosti dentro l'indice: una regola cambiata (REVISORE #1254, le coppie) vuole un indice rifatto, non quello vecchio
+    write_zip(folder, [line("71", name="Ken & Sue Atkin"), line("72")])
+    with monkeypatch.context() as old:
+        old.setattr(radio_ised, "looks_like_person", lambda name: False)
+        old.setattr(radio_ised, "PERSON_RULE", "0123456789ab")
+        _, before = ready()
+    assert sorted(by_id(before)) == ["ised:71", "ised:72"] and before["sources"][0]["private_hidden"] == 0  # l'indice vecchio la mostrerebbe
+    assert ask()["sources"][0]["reason"] == "index_building"  # con la regola di adesso quell'indice non risponde
+    wait_index()
+    out = ask()
+    assert sorted(by_id(out)) == ["ised:72"] and out["sources"][0]["private_hidden"] == 1  # rifatto: la coppia e' nascosta e contata
+
+
+def test_an_index_with_no_rule_written_does_not_answer(folder):
+    path = write_zip(folder, [line("73")])
+    ready()
+    con = sqlite3.connect(radio_ised._index_path(path))
+    con.execute("delete from meta where k = 'rule'")  # un indice di prima che la regola fosse scritta
+    con.commit()
+    con.close()
+    assert ask()["sources"][0]["reason"] == "index_building"
+    wait_index()
+    assert ask()["count"] == 1
+
+
+def test_the_index_says_which_rule_hid_its_persons(folder):
+    path = write_zip(folder, [line("74")])
+    ready()
+    with closing(sqlite3.connect(radio_ised._index_path(path))) as con:
+        assert dict(con.execute("select k, v from meta"))["rule"] == PERSON_RULE
+
+
+def test_the_safety_category_says_it_comes_from_the_name_only(folder):
+    write_zip(folder, [line("75", name="Ontario Provincial Police"), line("76", name="Regina Public Library")])
+    _, out = ready(category="public_safety")
+    assert sorted(by_id(out)) == ["ised:75"]
+    assert "comes only from the holder's name" in out["note"] and "ask category=companies" in out["note"]
+    assert "comes only from the holder's name" not in ask().get("note", "")
 
 
 def test_a_short_row_does_not_stop_the_build(folder):

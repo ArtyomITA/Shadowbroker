@@ -21,7 +21,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from services.radio_persons import looks_like_person
+from services.radio_persons import PERSON_RULE, looks_like_person
 
 MIN_COLUMNS = 56  # il file ha 61 colonne; le righe piu' corte di queste non hanno il nome del titolare
 FUNC, MHZ, AD, BW, EMISSION, ERP, CALL, PROV, LAT, LNG, RADIUS, AUTH, SUB, STATUS, ACCOUNT, NAME = 0, 1, 9, 10, 11, 14, 33, 39, 40, 41, 45, 47, 49, 51, 53, 54
@@ -168,7 +168,7 @@ def _build(path: Path, index: Path, signature: str) -> None:
         con.executemany("insert into meta values (?,?)", [
             ("sig", signature), ("built_at", time.strftime("%Y-%m-%d", time.gmtime())), ("rows", str(count["rows"])),
             ("not_in_force", str(count["not_in_force"])), ("without_coordinates", str(count["without_coordinates"])),
-            ("person_rows", str(count["person_rows"])), ("complete", "1")])
+            ("person_rows", str(count["person_rows"])), ("rule", PERSON_RULE), ("complete", "1")])
         con.commit()
     except BaseException:
         con.close()
@@ -190,7 +190,8 @@ def _build_thread(key: str, path: Path, index: Path, signature: str) -> None:
 
 
 def _open_ready(index: Path, signature: str) -> sqlite3.Connection | None:
-    """L'indice aperto in sola lettura, se c'e', e' finito ed e' quello di questo file; altrimenti None."""
+    """L'indice aperto in sola lettura, se c'e', e' finito, e' quello di questo file ed e' stato fatto con la regola persone di adesso (i nomi di persona
+    sono nascosti nell'indice, non alla lettura: una regola cambiata vuole un indice rifatto); altrimenti None."""
     if not index.is_file():
         return None
     con = sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)
@@ -198,7 +199,7 @@ def _open_ready(index: Path, signature: str) -> sqlite3.Connection | None:
         meta = dict(con.execute("select k, v from meta"))
     except sqlite3.Error:
         meta = {}
-    if meta.get("sig") == signature and meta.get("complete") == "1":
+    if meta.get("sig") == signature and meta.get("rule") == PERSON_RULE and meta.get("complete") == "1":
         return con
     con.close()
     return None
@@ -214,7 +215,7 @@ def _ensure_build(path: Path, index: Path, signature: str) -> None:
         if not known or known["phase"] == "failed":
             _state[key] = {"phase": "building", "at": time.monotonic()}
             threading.Thread(target=_build_thread, args=(key, path, index, signature), daemon=True, name="ised-index").start()
-    raise IndexNotReady("building", "the index of the ISED register is being built on this machine (some tens of seconds, once): this Canadian zone is missing until "
+    raise IndexNotReady("building", "the index of the ISED register is being built on this machine (once: from under a minute to a few minutes, longer when the machine is busy): this Canadian zone is missing until "
                                     "it is ready, ask again in a minute")
 
 

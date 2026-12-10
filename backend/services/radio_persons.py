@@ -8,8 +8,10 @@ conta i nascosti a parte (`private_probable_hidden`) e lo dice. Stdlib."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
+from pathlib import Path
 
 _LETTER = r"(?:[^\W\d_]|�)"  # �: il registro ISED ha gia' perso i caratteri accentati, resta una lettera di un nome
 _NAME_WORD = re.compile(rf"{_LETTER}+(?:[-'.]{_LETTER}*)*\.?")
@@ -42,6 +44,7 @@ _ORG_WORD = re.compile(
     re.I)
 _SOLE_TRADER = re.compile(r"(?<!\w)(dba|d/b/a|obo|o/a|c/o|t/a)(?!\w)", re.I)  # "X dba Y", "X obo Y": una persona che opera sotto un nome
 _FFFD = "�"
+PERSON_RULE = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]  # versione della regola: chi ne conserva il risultato (indice ISED) la scrive e si rifa se cambia
 _COUPLE = re.compile(r"\s*[&/]\s*")  # "Ken & Sue Atkin", "Dennis Prehn / Corey Prehn": due persone nello stesso nome
 
 

@@ -615,6 +615,8 @@ def networks_near(lat: Any, lng: Any, radius_km: Any = None, rete: Any = None, c
         notes.append(f"some licences list only their first {FREQ_CAP} frequencies per list: the count of the others is in `frequencies_more`, the full list is in the register file under that licence number")
     if want_cat in NO_DATA_CATEGORIES and not (want_cat == "ports" and any(s["name"] == "ofcom" and s["ok"] for s in sources)):
         notes.append(f"no source in this command lists category {want_cat}: see radio_band_plan for the public ones (cb, broadcast)")
+    if want_cat == "public_safety" and any(s["name"] == "ised" and s["ok"] for s in sources):
+        notes.append("ISED: public_safety here comes only from the holder's name (police, fire, ambulance...): public bodies whose name does not say it (municipalities, hospitals, schools) are listed as companies, ask category=companies to see them")
     if any(s.get("cut") for s in sources):
         notes.append(f"the OpenStreetMap query was cut at {OSM_ELEMENT_CAP} elements: use a smaller radius_km to see the rest")
     if radius_km not in (None, "") and float(radius_km) > radius:

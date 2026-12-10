@@ -1,8 +1,12 @@
 """radio_persons (T45): la regola di FORMA del nome che nasconde le licenze di probabili persone (Ofcom e ISED). Sono prove sulla regola;
 i test di zona sono in test_radio_ofcom e test_radio_ised."""
 
+import hashlib
+from pathlib import Path
+
 import pytest
 
+from services import radio_persons
 from services.radio_persons import looks_like_person
 
 
@@ -37,3 +41,9 @@ def test_a_name_with_the_shape_of_a_person(name):
 ])
 def test_a_name_that_is_not_the_shape_of_a_person(name):
     assert looks_like_person(name) is False
+
+
+def test_the_rule_version_follows_the_source_of_the_rule():
+    # chi tiene il risultato della regola (l'indice ISED) scrive questa versione e si rifa quando cambia: deve cambiare con il file
+    assert radio_persons.PERSON_RULE == hashlib.sha256(Path(radio_persons.__file__).read_bytes()).hexdigest()[:12]
+    assert len(radio_persons.PERSON_RULE) == 12
