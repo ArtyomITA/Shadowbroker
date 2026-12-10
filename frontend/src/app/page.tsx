@@ -798,7 +798,7 @@ function DashboardCore() {
 
             {/* LEFT HUD CONTAINER — mirrors right side: one scroll container, scrollbar on LEFT edge */}
             <motion.div
-              className="absolute left-6 top-24 bottom-9 w-80 flex flex-col gap-3 z-[201] pointer-events-auto overflow-y-auto styled-scrollbar pl-2 pr-2 hud-zone"
+              className="absolute left-6 top-24 bottom-[8.5rem] min-[2000px]:bottom-9 w-80 flex flex-col gap-3 z-[201] pointer-events-auto overflow-y-auto styled-scrollbar scroll-fade-y pl-2 pr-2 pb-7 hud-zone"
               style={{ direction: 'rtl' }}
               animate={{ x: leftOpen ? 0 : -360 }}
               transition={{ type: 'spring', damping: 30, stiffness: 250 }}
@@ -967,7 +967,7 @@ function DashboardCore() {
 
             {/* RIGHT HUD CONTAINER — slides off right edge when hidden */}
             <motion.div
-              className="absolute right-6 top-24 bottom-9 w-[400px] flex flex-col gap-4 z-[200] pointer-events-auto overflow-y-auto styled-scrollbar pr-2 pl-2 hud-zone"
+              className="absolute right-6 top-24 bottom-[8.5rem] min-[2000px]:bottom-9 w-[400px] flex flex-col gap-4 z-[200] pointer-events-auto overflow-y-auto styled-scrollbar scroll-fade-y pr-2 pl-2 pb-7 hud-zone"
               animate={{ x: rightOpen ? 0 : 440 }}
               transition={{ type: 'spring', damping: 30, stiffness: 250 }}
             >

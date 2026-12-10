@@ -1775,7 +1775,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
               // contro clientWidth 282) e spuntava anche una barra orizzontale.
               // `overflow-x-hidden` la toglie, `min-w-0` lascia davvero rientrare i
               // figli flex invece di limitarsi a tagliarli.
-              className="overflow-y-auto overflow-x-hidden styled-scrollbar max-h-[52vh]"
+              className="overflow-y-auto overflow-x-hidden styled-scrollbar scroll-fade-y max-h-[52vh]"
             >
               <div className="flex min-w-0 flex-col gap-6 p-4 pt-2 pb-6">
                 {/* PRESETS — one click applies a curated layer set ("solo"
