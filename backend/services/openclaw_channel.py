@@ -179,6 +179,9 @@ VIEW_COMMANDS = frozenset({
     # backend has resolved in the live data. Never replayed to a new window.
     "select_entity",
     "clear_selection",
+    # Vergilius D7a: seleziona un ricevitore pubblico e prepara la sintonia nel pannello SDR TRACKER. Non apre
+    # finestre e non ascolta: l'ascolto parte solo dal clic TUNE IN dell'utente (consenso KiwiSDR compreso).
+    "tune_sdr",
 })
 
 
@@ -2451,6 +2454,21 @@ def _dispatch_command(cmd: str, args: dict[str, Any]) -> dict[str, Any]:
         push_agent_action({"action": "clear_selection", "source": "clear_selection"})
         _last_selection.clear()
         return {"ok": True, "data": {"queued": True, "displayed": False}}
+
+    if cmd == "tune_sdr":
+        from services.radio_tune import tune
+        try:
+            result = tune(args.get("receiver"), args.get("freq_khz"), args.get("mode"))
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "detail": f"bad arguments: {exc}"}
+        except RuntimeError as exc:  # spento (RADIO_SMETER_ENABLED=0) o piano rotto
+            return {"ok": False, "detail": str(exc)}
+        action = result.pop("action", None)
+        if action:
+            from routers.ai_intel import push_agent_action
+            push_agent_action(action)
+            result["delivery"] = "best_effort_dashboard_poll"
+        return {"ok": True, "data": result}
 
     if cmd == "sar_watch_anomaly":
         from services.sar.sar_config import openclaw_enabled as _sar_openclaw_enabled

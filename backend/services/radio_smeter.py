@@ -272,10 +272,8 @@ def _context(khz: float, mode: str, entries: list[dict[str, Any]]) -> dict[str, 
     }
 
 
-def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
-    """Il livello (S-meter) di una frequenza vista da UN ricevitore dell'elenco; una lettura breve, solo ricezione."""
-    if not enabled():
-        raise RuntimeError("radio_smeter is switched off (RADIO_SMETER_ENABLED=0)")
+def parse_khz(freq_khz: Any) -> float:
+    """La frequenza in kHz come numero finito e positivo, o ValueError (condiviso con radio_tune)."""
     if isinstance(freq_khz, bool) or freq_khz in (None, ""):
         raise ValueError("freq_khz is required (kHz)")
     try:
@@ -284,6 +282,14 @@ def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
         raise ValueError("freq_khz must be a number") from None
     if not math.isfinite(khz) or khz <= 0:
         raise ValueError("freq_khz must be a positive finite number")
+    return khz
+
+
+def smeter(receiver: Any, freq_khz: Any, mode: Any = None) -> dict[str, Any]:
+    """Il livello (S-meter) di una frequenza vista da UN ricevitore dell'elenco; una lettura breve, solo ricezione."""
+    if not enabled():
+        raise RuntimeError("radio_smeter is switched off (RADIO_SMETER_ENABLED=0)")
+    khz = parse_khz(freq_khz)
     entries = [e for e in load_plan() if covers(e, khz)]
     # un canale preciso (FT8, radiofaro) prima di una banda, la banda stretta (segmento CW) prima di quella larga
     entries.sort(key=_band_width)

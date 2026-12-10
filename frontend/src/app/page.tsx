@@ -675,6 +675,9 @@ function DashboardCore() {
       if (entityInLiveData(entity)) setSelectedEntity({ id: entity.id, type: entity.type, name: entity.name });
     },
     () => setSelectedEntity(null),
+    // Vergilius D7a: the agent requested a receiver tuned on a frequency. The SDR TRACKER shows it;
+    // nothing is opened and nothing is heard until the operator presses TUNE IN.
+    (sdr) => setTrackedSdr(sdr),
   );
   // Vergilius (scheda 60): tell the backend what the operator is looking at.
   useViewStatePush(selectedEntity, activeLayers, secondaryBootReady);
