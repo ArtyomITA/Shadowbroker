@@ -5,8 +5,9 @@ import en from './translations/en.json';
 import zhCN from './translations/zh-CN.json';
 import fr from './translations/fr.json';
 import fa from './translations/fa.json';
+import it from './translations/it.json';
 
-export type Locale = 'en' | 'zh-CN' | 'fr' | 'fa';
+export type Locale = 'en' | 'zh-CN' | 'fr' | 'fa' | 'it';
 
 /** Locales that read right-to-left. Used to set <html dir> and lang. */
 const RTL_LOCALES: ReadonlySet<Locale> = new Set(['fa']);
@@ -39,6 +40,7 @@ export const LOCALES: ReadonlyArray<{ code: Locale; label: string }> = [
   { code: 'zh-CN', label: '中文 (简体)' },
   { code: 'fr', label: 'Français' },
   { code: 'fa', label: 'فارسی' },
+  { code: 'it', label: 'Italiano' },
 ];
 
 const translations: Record<Locale, Record<string, Record<string, string>>> = {
@@ -46,6 +48,7 @@ const translations: Record<Locale, Record<string, Record<string, string>>> = {
   'zh-CN': zhCN,
   fr,
   fa,
+  it,
 };
 
 function isLocale(value: unknown): value is Locale {
@@ -96,6 +99,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return 'en';
     const saved = localStorage.getItem('sb_locale');
     if (isLocale(saved)) return saved;
+    // Dentro Odysseus (iframe) il cruscotto segue la lingua della chat: italiano, salvo scelta salvata.
+    if (window.self !== window.top) return 'it';
     // Auto-detect browser language. Only matches locales we actually
     // ship — anything else falls through to English.
     const browserLang = (navigator.language || '').toLowerCase();
