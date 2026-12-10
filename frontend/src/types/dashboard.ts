@@ -218,6 +218,7 @@ export interface Earthquake {
   lng: number;
   place: string;
   title?: string;
+  source?: string;
 }
 
 // ─── GPS JAMMING ────────────────────────────────────────────────────────────
@@ -477,6 +478,8 @@ export interface WeatherAlert {
   description: string;
   expires: string;
   geometry: GeoJSON.Geometry;
+  source?: string;
+  sender?: string;
 }
 
 export interface AirQualityStation {

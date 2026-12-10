@@ -5866,6 +5866,11 @@ const MaplibreViewer = ({
                   <div className="map-popup-row">Severity: <span style={{ color: accent }}>{alert.severity}</span></div>
                   {alert.expires && <div className="map-popup-row">Expires: <span className="text-white">{new Date(alert.expires).toLocaleString()}</span></div>}
                   <div className="mt-1 text-[9px] text-gray-400 leading-snug max-h-[60px] overflow-hidden">{alert.description}</div>
+                  {alert.source && (
+                    <div className="mt-1.5 text-[9px] tracking-wider" style={{ color: `${accent}99` }}>
+                      ALERT — {alert.source === 'Protezione Civile' ? 'DIPARTIMENTO DELLA PROTEZIONE CIVILE, CC BY 4.0' : alert.source.toUpperCase()}
+                    </div>
+                  )}
                 </div>
               </Popup>
             );
@@ -5947,7 +5952,7 @@ const MaplibreViewer = ({
                     </div>
                   )}
                   <div className="mt-1.5 text-[9px] tracking-wider" style={{ color: `${accent}99` }}>
-                    SEISMIC — USGS
+                    SEISMIC — {eq?.source === 'INGV' ? 'INGV, CC BY 4.0' : 'USGS'}
                   </div>
                 </div>
               </Popup>
