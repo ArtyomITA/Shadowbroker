@@ -387,8 +387,8 @@ export function useDataPolling() {
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const applyHidden = (hidden: boolean) => {
+      if (hidden) {
         _tabHidden = true;
         clearPollTimers();
         return;
@@ -400,6 +400,36 @@ export function useDataPolling() {
       void fetchFastData();
       void fetchSlowData();
     };
+
+    // Vergilius (T52 n.3): chiuso il pannello, Odysseus lascia l'iframe del cruscotto
+    // con display:none. document.hidden resta falso, ma il browser non disegna piu'
+    // quel frame e non gli da requestAnimationFrame: il polling (tre carichi da
+    // 7-13 MB) e gli aggiornamenti delle sorgenti della mappa continuavano a vuoto
+    // con la RAM gia' al limite. Se un frame di prova non parte per 4 s si tratta
+    // come scheda nascosta, stessa strada di visibilitychange; al primo frame si riprende.
+    let frameIdle = false;
+    let lastPaint = performance.now();
+    let probePending = false;
+    const setFrameIdle = (idle: boolean) => {
+      if (idle === frameIdle) return;
+      frameIdle = idle;
+      applyHidden(idle || document.hidden);
+    };
+    const onVisibilityChange = () => applyHidden(document.hidden || frameIdle);
+    const frameWatch =
+      typeof requestAnimationFrame === 'function'
+        ? window.setInterval(() => {
+            if (!probePending) {
+              probePending = true;
+              requestAnimationFrame(() => {
+                probePending = false;
+                lastPaint = performance.now();
+                setFrameIdle(false);
+              });
+            }
+            if (performance.now() - lastPaint > 4000) setFrameIdle(true);
+          }, 2000)
+        : null;
 
     const fireViewportFastRefetch = () => {
       if (_pollingPaused || _tabHidden || document.hidden) return;
@@ -496,6 +526,7 @@ export function useDataPolling() {
       window.removeEventListener(LAYER_TOGGLE_EVENT, onLayerToggle);
       window.removeEventListener(VIEWPORT_COMMITTED_EVENT, queueViewportFastRefetch);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (frameWatch !== null) window.clearInterval(frameWatch);
       clearPollTimers();
       if (viewportDebounceTimer) clearTimeout(viewportDebounceTimer);
       if (layerToggleRetryTimer) clearTimeout(layerToggleRetryTimer);
