@@ -350,5 +350,132 @@
     "translatedFrom": "Tradotto da {lang}",
     "showOriginal": "MOSTRA L'ORIGINALE ({lang})",
     "showTranslation": "MOSTRA LA TRADUZIONE"
+  },
+  "voice": {
+    "label": "AI/VOCE",
+    "micAria": {
+      "opt-in-required": "Voce spenta: clic per configurarla",
+      "lean-unavailable": "Voce non disponibile in modalità mesh leggera",
+      "idle": "Console vocale: tieni premuto Ctrl per parlare o clicca per aprire",
+      "connecting": "Collegamento vocale in corso",
+      "listening": "In ascolto: rilascia Ctrl per inviare",
+      "thinking": "Richiesta in elaborazione",
+      "speaking": "L'agente sta parlando",
+      "error": "Guasto del collegamento vocale",
+      "quota-capped": "Tetto di spesa della sessione raggiunto"
+    },
+    "hint": {
+      "ptt": "TIENI CTRL PER PARLARE · CLIC PER LA CONSOLE"
+    },
+    "badge": {
+      "txtTitle": "Modalità testo: nessun provider vocale",
+      "noAiTitle": "Nessuna AI collegata: clicca VOCE per configurarla",
+      "anthropicTxtTitle": "Claude è solo testo: scrivi i comandi"
+    },
+    "panel": {
+      "title": "COLLEGAMENTO VOCALE",
+      "costNote": "spesa della sessione, misurata dal server",
+      "textModeChip": "MODALITÀ TESTO",
+      "close": "Chiudi la console vocale",
+      "spendNote": "spesa vocale di oggi rispetto al budget giornaliero configurato",
+      "costEstimated": "stimato dalla durata dell'audio: il provider non ha dato i token usati",
+      "costWorstCase": "tabella prezzi non riconosciuta: fatturato alla tariffa peggiore",
+      "costIncomplete": "sessione chiusa a metà risposta: nessun token inventato",
+      "changeModel": "Cambia modello"
+    },
+    "composer": {
+      "placeholder": "Scrivi un comando o tieni premuto Ctrl per parlare"
+    },
+    "tooltip": {
+      "optInRequired": "Clicca per configurare la voce."
+    },
+    "dictation": {
+      "start": "Detta un comando",
+      "stop": "Concludi il comando",
+      "cancel": "Annulla",
+      "settings": "Impostazioni dell'ingresso vocale",
+      "readReplies": "Leggi le risposte con una voce del dispositivo",
+      "configureFirst": "Configura una API di ingresso vocale per dettare i comandi. I comandi scritti restano disponibili.",
+      "disclosure": "L'audio passa dal tuo backend alla API vocale scelta. Usa un server vocale locale per tenere l'audio sulla tua infrastruttura. Nessun servizio vocale diretto dal browser.",
+      "provider": "Provider vocale",
+      "off": "Disattivato",
+      "custom": "API vocale locale / compatibile OpenAI",
+      "model": "ID del modello vocale",
+      "listening": "In ascolto… massimo 30 secondi. Concludi o premi Esc per annullare.",
+      "processing": "Preparazione o trascrizione dell'audio…",
+      "managed": "Restano valide le impostazioni vocali gestite dall'ambiente.",
+      "errors": {
+        "unsupported": "La registrazione audio non è disponibile in questo browser. Puoi comunque scrivere i comandi.",
+        "insecure": "Usa HTTPS o localhost per l'accesso al microfono.",
+        "invalid-audio": "L'audio è vuoto, troppo grande o più lungo di 30 secondi.",
+        "no-speech": "Nessun parlato rilevato.",
+        "failed": "Ingresso vocale non riuscito. Puoi comunque scrivere il comando."
+      }
+    },
+    "setup": {
+      "title": "Configura la voce",
+      "explainer": "La voce gira sulla tua macchina e manda il parlato solo al provider che scegli.",
+      "turnOn": "Attiva la voce",
+      "providerLabel": "Scegli un provider vocale",
+      "providerOpenai": "OpenAI",
+      "providerGemini": "Gemini",
+      "providerAnthropic": "Anthropic (Claude)",
+      "providerCompat": "Locale (Ollama)",
+      "providerOpenrouter": "OpenRouter",
+      "providerCustom": "Endpoint personalizzato",
+      "providerXai": "xAI / Grok",
+      "providerMeta": "Meta / Llama",
+      "providerLmstudio": "LM Studio",
+      "interactionMode": "Interazione",
+      "textCommands": "Modello di testo + dettatura opzionale",
+      "realtimeAudio": "Audio realtime nativo",
+      "apiStyleLabel": "Formato API",
+      "chatModelLabel": "Modello per i comandi di testo (comandi scritti e riepiloghi)",
+      "chooseModelAfterSave": "Credenziali salvate. Scegli un modello dall'elenco in tempo reale, poi salva.",
+      "connectModels": "Collega e carica i modelli",
+      "textModeNote": "Scrivi i comandi, detta con i controlli qui sotto o leggi le risposte con le voci del dispositivo.",
+      "metaNote": "I modelli Meta/Llama qui passano da OpenRouter. Usa una chiave OpenRouter, oppure scegli Ollama per Llama in locale.",
+      "localNote": "Inserisci l'indirizzo del server dei modelli come lo vede il backend. In Docker usa host.docker.internal per un server sull'host. Le API locali possono non richiedere una chiave.",
+      "connected": "Console AI collegata",
+      "anthropicTextOnly": "Solo testo, niente voce: console scritta e riepiloghi",
+      "geminiFreeKey": "Ancora senza chiave? Prendi una chiave Gemini gratuita (senza carta)",
+      "modelLabel": "Modello",
+      "modelPlaceholder": "ID del modello (valori personalizzati ammessi)",
+      "modelDropdownAria": "Scegli un modello suggerito",
+      "modelDropdownPrompt": "Modelli suggeriti…",
+      "showKey": "MOSTRA",
+      "hideKey": "NASCONDI",
+      "connectTitle": "Collega un modello",
+      "apiKeyPlaceholder": "Chiave API",
+      "baseUrlPlaceholder": "URL di base (facoltativo)",
+      "saveCheck": "Salva e verifica",
+      "keyConfiguredNote": "Chiave salvata: inserirne una nuova la sostituisce.",
+      "clearKey": "Cancella la chiave salvata",
+      "cleared": "Chiave salvata cancellata.",
+      "currentProvider": "Attivo:",
+      "done": "Voce attiva: tieni premuto Ctrl e parla."
+    },
+    "freshness": {
+      "fresh": "in diretta",
+      "stale": "datato",
+      "offline": "vecchio",
+      "unknown": "sconosciuto"
+    },
+    "turn": {
+      "you": "OP",
+      "sys": "SIS",
+      "toolOk": "OK",
+      "toolFail": "FALLITO",
+      "faultLeadIn": "La voce ha avuto un problema:"
+    },
+    "states": {
+      "optInRequired": "VOCE SPENTA",
+      "leanMode": "MODO LEGGERO",
+      "error": "GUASTO",
+      "quotaCapped": "TETTO $"
+    },
+    "shortcut": {
+      "desc": "Tieni premuto per parlare (console vocale)"
+    }
   }
 }

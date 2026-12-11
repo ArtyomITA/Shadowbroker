@@ -409,6 +409,7 @@ if _MESH_ONLY:
     analytics_router = APIRouter()
     agent_shell_router = APIRouter()
     financial_config_router = APIRouter()
+    voice_router = APIRouter()
 else:
     cctv_router = _load_optional_router("routers.cctv")
     radio_router = _load_optional_router("routers.radio")
@@ -427,6 +428,7 @@ else:
     analytics_router = _load_optional_router("routers.analytics")
     agent_shell_router = _load_optional_router("routers.agent_shell")
     financial_config_router = _load_optional_router("routers.financial_config")
+    voice_router = _load_optional_router("routers.voice")
 
 
 # ---------------------------------------------------------------------------
@@ -3896,6 +3898,7 @@ app.include_router(intel_feeds_router)
 app.include_router(analytics_router)
 app.include_router(agent_shell_router)
 app.include_router(financial_config_router)
+app.include_router(voice_router)
 
 from services.data_fetcher import update_all_data
 
