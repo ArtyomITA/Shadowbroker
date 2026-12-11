@@ -78,16 +78,21 @@ function applyCuts() {
   const cuts = JSON.parse(fs.readFileSync(path.join(here, 'cuts.json'), 'utf8')).cuts;
   for (const cut of cuts) {
     const file = path.join(buildDir, cut.file);
-    if (!fs.existsSync(file)) fail(`cut "${cut.why}": ${cut.file} no longer exists`);
+    if (!fs.existsSync(file)) {
+      // Vergilius: an optional cut aims at code that only the restyled upstream app has.
+      if (cut.optional) continue;
+      fail(`cut "${cut.why}": ${cut.file} no longer exists`);
+    }
     let text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     const expected = cut.count ?? 1;
     const found = text.split(cut.find).length - 1;
-    if (found !== expected) {
+    if (found !== expected && !(cut.optional && found === 0)) {
       fail(
         `cut "${cut.why}" in ${cut.file}: expected ${expected} match(es), found ${found}.\n` +
           'The app changed under this cut. Update viewer/web/cuts.json before building.',
       );
     }
+    if (found === 0) continue;
     text = text.split(cut.find).join(cut.replace);
     if (cut.prepend) {
       // An import goes after a leading 'use client' directive, never before it.

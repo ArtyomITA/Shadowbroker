@@ -2,7 +2,9 @@
   "_comment": [
     "Small text cuts applied to the build copy of frontend/ (never to frontend/ itself).",
     "Each cut must match exactly `count` times (default 1) or the build fails,",
-    "so an app change can never silently bring a removed control back."
+    "so an app change can never silently bring a removed control back.",
+    "Vergilius: a cut marked \"optional\" aims at code that only the restyled upstream app has;",
+    "it is skipped while that code is absent and enforced (exact count) once it appears."
   ],
   "cuts": [
     {
@@ -20,6 +22,7 @@
     },
     {
       "why": "remove the OSM basemap (its tiles come through the owner's tile proxy)",
+      "optional": true,
       "file": "src/components/DisplayMenu.tsx",
       "find": "            { id: 'OSM' as MapStyle, label: 'OSM' },\n",
       "replace": ""
@@ -105,12 +108,14 @@
     },
     {
       "why": "label tidy-up: the viewer shows many more clustered layers (cameras, fishing, mesh), and their bubbles were hiding aircraft and carrier names a second after they appeared. In the viewer a name yields only to a panel, an alert box or another name.",
+      "optional": true,
       "file": "src/components/map/MapMarkers.tsx",
       "find": ".filter((l) => l.type === 'circle' && /cluster/.test(l.id) && !/pulse|bg|halo/.test(l.id))",
       "replace": ".filter(() => false)"
     },
     {
       "why": "label tidy-up: cluster count bubbles no longer hide names either (see the cut above)",
+      "optional": true,
       "file": "src/components/map/MapMarkers.tsx",
       "find": "if (r.width > 0) boxes.push(new DOMRect(r.left - 6, r.top - 4, r.width + 12, r.height + 8));",
       "replace": "void r;"
