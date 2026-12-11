@@ -186,6 +186,7 @@ import {
   kiwisdrAtPoint,
 } from '@/components/map/geoJSONBuilders';
 
+import { hudPadding } from '@/components/map/cameraPadding';
 import { useViewportBounds } from '@/components/map/hooks/useViewportBounds';
 import { getLiveDataBounds } from '@/lib/liveDataViewport';
 import { MeasurementLayers } from '@/components/map/layers/MeasurementLayers';
@@ -794,7 +795,11 @@ const MaplibreViewer = ({
       // and silently returns the map's maxZoom (22) for a degenerate box —
       // hence both the clamped padding and the explicit maxZoom.
       const { clientWidth, clientHeight } = map.getContainer();
-      const padding = Math.min(64, Math.min(clientWidth, clientHeight) / 6);
+      const base = Math.min(64, Math.min(clientWidth, clientHeight) / 6);
+      // The open HUD columns cover the map and swallow clicks: keep the target in the free middle.
+      const m = map.getContainer().getBoundingClientRect();
+      const columns = Array.from(document.querySelectorAll('.hud-zone')).map((el) => el.getBoundingClientRect());
+      const padding = hudPadding({ left: m.left, right: m.right, width: m.width, height: m.height }, columns, base);
       const cam = map.cameraForBounds(flyToLocation.bounds, { padding, maxZoom: ZOOM_MAX });
       map.flyTo({
         center: cam?.center ?? [flyToLocation.lng, flyToLocation.lat],
