@@ -3,6 +3,11 @@
   <p align="center"><strong>Global Threat Intercept — Real-Time Geospatial Intelligence Platform</strong></p>
 </p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-d22128?style=for-the-badge&labelColor=555" alt="License: AGPL-3.0" /></a>
+  <a href="https://github.com/ArtyomITA/Shadowbroker/stargazers"><img src="https://img.shields.io/github/stars/ArtyomITA/Shadowbroker?style=for-the-badge&logo=github&labelColor=555&color=f5c518" alt="GitHub stars" /></a>
+</p>
+
 ---
 
 https://github.com/user-attachments/assets/248208ec-62f7-49d1-831d-4bd0a1fa6852
