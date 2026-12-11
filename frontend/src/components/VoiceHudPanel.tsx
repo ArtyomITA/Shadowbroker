@@ -10,6 +10,7 @@
  * mode is deferred (see the U4 milestone report).
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Target } from 'lucide-react';
 import { voiceController } from '@/lib/voiceController';
 import VoiceSetupCard from '@/components/VoiceSetupCard';
 import VoiceDictationControls from '@/components/VoiceDictationControls';
@@ -80,12 +81,12 @@ export default function VoiceHudPanel({
   if (missionWorkspace?.open) return <MissionPanel workspace={missionWorkspace} onClose={onClose} />;
 
   return (
-    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-[520px] max-w-[92vw] max-h-[75vh] overflow-y-auto styled-scrollbar z-[200] bg-[var(--bg-secondary)] border border-violet-500/40 shadow-[0_-8px_30px_rgba(0,0,0,0.4)] flex flex-col" data-testid="voice-hud-panel">
+    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-[520px] max-w-[92vw] max-h-[75vh] overflow-y-auto styled-scrollbar z-[200] sb-panel flex flex-col" data-testid="voice-hud-panel">
       {/* Header row */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border-primary)]">
-        <span className="text-[11px] text-violet-400 font-mono font-bold tracking-widest">{`>_ ${t('voice.panel.title')}`}</span>
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border-primary)] bg-[rgba(var(--sb-accent-rgb),0.035)]">
+        <span className="sb-title text-cyan-300">{`>_ ${t('voice.panel.title')}`}</span>
         {state.modelLabel && (
-          <span className="px-1 py-[1px] text-[11px] font-mono bg-violet-500/20 border border-violet-500/40 text-violet-300 tracking-wide">
+          <span className="px-1.5 py-[1px] text-[10px] leading-[14px] font-mono tracking-wide rounded-md bg-[rgba(var(--sb-accent2-rgb),0.14)] border border-[rgba(var(--sb-accent2-rgb),0.45)] text-violet-300">
             {state.modelLabel}
           </span>
         )}
@@ -95,10 +96,10 @@ export default function VoiceHudPanel({
           <span
             data-testid="voice-spend-chip"
             title={t('voice.panel.spendNote')}
-            className={`px-1 py-[1px] text-[11px] font-mono border whitespace-nowrap ${
+            className={`px-1.5 py-[1px] text-[10px] leading-[14px] font-mono rounded-md border whitespace-nowrap ${
               state.dailySpend.remainingUsd !== 'off' && typeof state.dailySpend.remainingUsd === 'number' && state.dailySpend.remainingUsd <= 0
                 ? 'bg-red-500/20 border-red-500/40 text-red-300'
-                : 'bg-cyan-500/10 border-cyan-800/50 text-cyan-400'
+                : 'bg-cyan-950/50 border-cyan-800/60 text-cyan-300'
             }`}
           >
             {`$${state.dailySpend.usdSpent.toFixed(2)}/$${typeof state.dailySpend.budgetUsd === 'number' ? state.dailySpend.budgetUsd.toFixed(2) : state.dailySpend.budgetUsd}`}
@@ -108,12 +109,12 @@ export default function VoiceHudPanel({
           <span
             title={costTooltip}
             data-testid="voice-cost-chip"
-            className={`px-1 py-[1px] text-[11px] font-mono border ${
+            className={`px-1.5 py-[1px] text-[10px] leading-[14px] font-mono rounded-md border ${
               cost.level === 'cap'
                 ? 'bg-red-500/20 border-red-500/40 text-red-300'
                 : cost.level === 'warn'
                   ? 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300'
-                  : 'bg-cyan-500/10 border-cyan-800/50 text-cyan-400'
+                  : 'bg-cyan-950/50 border-cyan-800/60 text-cyan-300'
             }`}
           >
             {`${cost.display}${(cost.incomplete || cost.estimated || cost.ratesRecognized === false) ? '*' : ''}`}
@@ -130,16 +131,16 @@ export default function VoiceHudPanel({
             aria-label={t('voice.panel.changeModel')}
             title={t('voice.panel.changeModel')}
             onClick={() => setSetupOpen((v) => !v)}
-            className={`px-1 py-[1px] text-[11px] font-mono tracking-wide border whitespace-nowrap ${
+            className={`px-1.5 py-[1px] text-[10px] leading-[14px] font-mono tracking-wide rounded-md border whitespace-nowrap ${
               setupOpen
-                ? 'bg-violet-500/20 border-violet-500/40 text-violet-300'
-                : 'bg-transparent border-[var(--border-primary)] text-[var(--text-muted)] hover:border-violet-500/50 hover:text-[var(--text-secondary)]'
+                ? 'bg-[rgba(var(--sb-accent2-rgb),0.14)] border-[rgba(var(--sb-accent2-rgb),0.45)] text-violet-300'
+                : 'bg-transparent border-[var(--border-primary)] text-[var(--text-muted)] hover:border-[rgba(var(--sb-accent2-rgb),0.5)] hover:text-[var(--sb-accent2)]'
             }`}
           >
             {t('voice.panel.changeModel')}
           </button>
         )}
-        {missionWorkspace && <button type="button" className="px-2 py-1 border border-cyan-800 text-cyan-300 text-xs" onClick={() => missionWorkspace.setOpen(true)}>Missions</button>}
+        {missionWorkspace && <button type="button" className="sb-chip flex items-center gap-1.5 px-3 py-1 text-[10.5px] font-mono tracking-[0.12em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => missionWorkspace.setOpen(true)}><Target size={11} aria-hidden="true" />Missions</button>}
         <button type="button" onClick={onClose} aria-label={t('voice.panel.close')} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-sm leading-none">
           ×
         </button>
@@ -164,9 +165,9 @@ export default function VoiceHudPanel({
           panel chrome; hold-last-good lives in the controller. */}
       {(state.narration?.summary || state.narration?.error) && (
       <div className="px-3 pt-2" data-testid="voice-narrate-block">
-        <div className="p-2 bg-black/60 border border-cyan-800/50 rounded-sm text-[11px] font-mono">
+        <div className="p-2 bg-[rgba(var(--sb-bg-rgb),0.6)] border border-[rgba(var(--sb-accent-rgb),0.25)] rounded-lg text-[11px] font-mono">
           <div className="flex items-center gap-2 mb-1">
-            {state.narrating && <span className="w-[2px] bg-cyan-500 animate-pulse h-3" aria-hidden="true" />}
+            {state.narrating && <span className="w-[2px] bg-[var(--sb-accent)] animate-pulse h-3" aria-hidden="true" />}
           </div>
           <div className="text-[var(--text-primary)] break-words whitespace-pre-wrap" data-testid="voice-narrate-text">
             {state.narration?.summary || ''}
@@ -179,7 +180,7 @@ export default function VoiceHudPanel({
           {/* Freshness strip — mirrors status-bar feed dots so the narrative's
               provenance stays visible (live/aging/stale/unknown). */}
           {state.freshnessRows.length > 0 && (
-            <div className="mt-2 pt-1 border-t border-cyan-900/40 flex flex-wrap gap-x-3 gap-y-[2px]" data-testid="voice-freshness-strip">
+            <div className="mt-2 pt-1 border-t border-[rgba(var(--sb-accent-rgb),0.15)] flex flex-wrap gap-x-3 gap-y-[2px]" data-testid="voice-freshness-strip">
               {state.freshnessRows.map((row) => (
                 <span key={row.layer} className="text-[11px] text-[var(--text-muted)]" title={`${row.layer} — ${row.disposition}${row.age_s != null ? ` (${row.age_s}s)` : ''}`}>
                   <span className={`feed-dot ${DISPOSITION_DOT[row.disposition]}`} aria-hidden="true" />
@@ -209,7 +210,7 @@ export default function VoiceHudPanel({
         {state.turns.map((turn) =>
           turn.kind === 'tool' && turn.tool ? (
             <div key={turn.id} className="font-mono text-xs" data-testid="voice-tool-row">
-              <span className="text-cyan-600">▸ </span>
+              <span className="text-[rgba(var(--sb-accent-rgb),0.6)]">▸ </span>
               <span className="text-[var(--text-secondary)]">
                 {turn.tool.name}
                 {turn.tool.args_summary ? `(${turn.tool.args_summary})` : ''}
@@ -225,7 +226,7 @@ export default function VoiceHudPanel({
             </div>
           ) : (
             <div key={turn.id} className="font-mono text-xs">
-              <span className={turn.role === 'operator' ? 'text-cyan-400 font-bold' : 'text-violet-400 font-bold'}>
+              <span className={turn.role === 'operator' ? 'text-[var(--sb-accent)] font-bold' : 'text-[var(--sb-accent2)] font-bold'}>
                 {turn.role === 'operator' ? t('voice.turn.you') : t('voice.turn.sys')}
               </span>{' '}
               <span className="text-[var(--text-primary)] break-words">
@@ -246,7 +247,7 @@ export default function VoiceHudPanel({
       )}
       <div className="flex items-center gap-2 px-3 py-2 border-t border-[var(--border-primary)]">
         {state.degraded && (
-          <span className="px-1 py-[1px] text-[11px] font-mono bg-cyan-500/10 border border-cyan-800/50 text-cyan-400 whitespace-nowrap" data-testid="voice-text-mode-chip">
+          <span className="px-1.5 py-[1px] text-[10px] leading-[14px] font-mono rounded-md bg-cyan-950/50 border border-cyan-800/60 text-cyan-300 whitespace-nowrap" data-testid="voice-text-mode-chip">
             {t('voice.panel.textModeChip')}
           </span>
         )}

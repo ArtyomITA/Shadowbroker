@@ -11,8 +11,8 @@ import {
 import { articleSourceUrl } from '@/lib/newsArticles';
 
 const button =
-  'px-2 py-1 border border-cyan-800 rounded text-cyan-200 disabled:opacity-40 hover:bg-cyan-900/30';
-const field = 'w-full bg-black/60 border border-slate-700 rounded px-2 py-1 text-slate-100';
+  'sb-chip px-3 py-1 uppercase tracking-[0.12em] text-[10.5px] text-cyan-300 hover:text-cyan-100 disabled:opacity-40';
+const field = 'w-full terminal-input px-2 py-1 text-[var(--sb-ink)]';
 
 export default function MissionPanel({
   workspace,
@@ -86,10 +86,10 @@ export default function MissionPanel({
     <section
       aria-label="Mission workspace"
       data-testid="mission-workspace"
-      className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-[760px] max-w-[95vw] max-h-[80vh] overflow-y-auto styled-scrollbar z-[200] bg-slate-950 border border-cyan-700 shadow-2xl p-3 text-xs font-mono space-y-3"
+      className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-[760px] max-w-[95vw] max-h-[80vh] overflow-y-auto styled-scrollbar z-[200] sb-panel p-3 text-xs font-mono space-y-3"
     >
       <header className="flex items-center gap-2">
-        <strong className="text-cyan-300 flex-1">MISSIONS · EVIDENCE · MONITORING</strong>
+        <strong className="sb-title text-cyan-300 flex-1">MISSIONS · EVIDENCE · MONITORING</strong>
         <button className={button} onClick={() => workspace.setOpen(false)}>
           Back to console
         </button>
@@ -97,7 +97,7 @@ export default function MissionPanel({
           ×
         </button>
       </header>
-      <p className="text-slate-400">
+      <p className="text-[var(--text-muted)]">
         Missions save objectives, results, and evidence locally. Saved watches resume after a
         backend restart. Model runs resume only when you choose Run. Provider keys are never stored
         in a mission.
@@ -107,8 +107,8 @@ export default function MissionPanel({
           {error || workspace.error}
         </p>
       )}
-      <details open={!mission} className="border border-slate-800 p-2 space-y-2">
-        <summary className="cursor-pointer text-cyan-200">New mission</summary>
+      <details open={!mission} className="border border-[var(--sb-line)] p-2 space-y-2">
+        <summary className="cursor-pointer text-cyan-300">New mission</summary>
         <label className="block">
           Objective
           <textarea
@@ -121,7 +121,7 @@ export default function MissionPanel({
             placeholder="Investigate this area, find related stories, show the strongest source, and propose monitoring."
           />
         </label>
-        <p className="text-slate-400">
+        <p className="text-[var(--text-muted)]">
           Each role uses a saved provider connection. Configure keys in Change model. Call limits
           are per role; the daily AI budget also applies.
         </p>
@@ -227,19 +227,19 @@ export default function MissionPanel({
       </div>
       {mission && (
         <>
-          <div className="border border-slate-700 p-2 space-y-2">
-            <h3 className="text-slate-100 font-bold break-words">{mission.objective}</h3>
+          <div className="border border-[var(--sb-line-strong)] p-2 space-y-2">
+            <h3 className="text-[var(--sb-ink)] font-bold break-words">{mission.objective}</h3>
             <p className="text-cyan-300" role="status">
               {mission.status} · {mission.roles[mission.role_index]?.role || 'finished'} ·{' '}
               {mission.calls}/{mission.max_calls} model calls
             </p>
             {mission.reason && <p className="text-amber-200">{mission.reason}</p>}
             {mission.history_truncated && (
-              <p className="text-slate-400">
+              <p className="text-[var(--text-muted)]">
                 Some older history was trimmed; saved evidence remains.
               </p>
             )}
-            <ol className="flex flex-wrap gap-3 text-slate-400">
+            <ol className="flex flex-wrap gap-3 text-[var(--text-muted)]">
               {mission.roles.map((role, index) => (
                 <li
                   key={role.role}
@@ -306,7 +306,7 @@ export default function MissionPanel({
                 Delete saved mission
               </button>
             </div>
-            <p className="text-slate-500">
+            <p className="text-[var(--text-muted)]">
               Closing this panel keeps an active run going. Pause/cancel stops future steps; it
               cannot undo an action already executed.
             </p>
@@ -315,7 +315,7 @@ export default function MissionPanel({
                 <strong className="text-amber-200">
                   Operator approval required: {mission.pending.tool}
                 </strong>
-                <pre className="whitespace-pre-wrap break-words text-slate-200">
+                <pre className="whitespace-pre-wrap break-words text-[var(--sb-ink)]">
                   {JSON.stringify(mission.pending.args, null, 2)}
                 </pre>
                 <button
@@ -332,7 +332,7 @@ export default function MissionPanel({
                 >
                   Reject
                 </button>
-                <p className="text-slate-400">
+                <p className="text-[var(--text-muted)]">
                   After reviewing the result, choose Run to continue.
                 </p>
               </div>
@@ -342,32 +342,32 @@ export default function MissionPanel({
             <div className="space-y-2">
               <h3 className="text-violet-300">Role briefings</h3>
               {mission.reports.map((report, index) => (
-                <article key={index} className="border border-slate-800 p-2">
+                <article key={index} className="border border-[var(--sb-line)] p-2">
                   <strong>{report.role}</strong>
-                  <p className="whitespace-pre-wrap text-slate-200">{report.text}</p>
+                  <p className="whitespace-pre-wrap text-[var(--sb-ink)]">{report.text}</p>
                 </article>
               ))}
             </div>
           )}
-          <details open className="border border-slate-800 p-2">
-            <summary className="text-cyan-200 cursor-pointer">
+          <details open className="border border-[var(--sb-line)] p-2">
+            <summary className="text-cyan-300 cursor-pointer">
               Evidence board · {mission.evidence.length}
             </summary>
             {[...mission.evidence]
               .sort((a, b) => Number(b.pinned) - Number(a.pinned))
               .map((item) => (
-                <article key={item.id} className="border-b border-slate-800 py-2 space-y-1">
-                  <strong className="text-slate-100">
+                <article key={item.id} className="border-b border-[var(--sb-line)] py-2 space-y-1">
+                  <strong className="text-[var(--sb-ink)]">
                     {item.pinned ? '★ ' : ''}
                     {item.title}
                   </strong>
                   {item.ok === false && (
                     <span className="text-amber-300"> · failed tool result</span>
                   )}
-                  <p className="text-slate-500">
+                  <p className="text-[var(--text-muted)]">
                     {item.tool} · {new Date(item.at * 1000).toLocaleString()}
                   </p>
-                  <p className="whitespace-pre-wrap break-words text-slate-300 max-h-32 overflow-auto">
+                  <p className="whitespace-pre-wrap break-words text-[var(--text-primary)] max-h-32 overflow-auto">
                     {item.summary}
                   </p>
                   <button
@@ -402,24 +402,24 @@ export default function MissionPanel({
                 </article>
               ))}
             {!mission.evidence.length && (
-              <p className="text-slate-500 py-2">
+              <p className="text-[var(--text-muted)] py-2">
                 Tool results and source records appear here as the mission runs.
               </p>
             )}
           </details>
-          <details className="border border-slate-800 p-2">
-            <summary className="cursor-pointer text-cyan-200">
+          <details className="border border-[var(--sb-line)] p-2">
+            <summary className="cursor-pointer text-cyan-300">
               Run history · {mission.events.length}
             </summary>
             <ol className="space-y-2 mt-2">
               {mission.events.map((event) => (
-                <li key={event.id} className="text-slate-300 break-words">
-                  <span className="text-slate-500">
+                <li key={event.id} className="text-[var(--text-primary)] break-words">
+                  <span className="text-[var(--text-muted)]">
                     {new Date(event.at * 1000).toLocaleTimeString()} · {event.role || event.kind}
                   </span>
                   <p className={event.ok === false ? 'text-amber-300' : ''}>{event.text}</p>
                   {event.result && (
-                    <pre className="whitespace-pre-wrap max-h-32 overflow-auto text-slate-400">
+                    <pre className="whitespace-pre-wrap max-h-32 overflow-auto text-[var(--text-muted)]">
                       {event.result}
                     </pre>
                   )}
@@ -429,11 +429,11 @@ export default function MissionPanel({
           </details>
         </>
       )}
-      <details className="border border-slate-800 p-2 space-y-2" open>
-        <summary className="text-cyan-200 cursor-pointer">
+      <details className="border border-[var(--sb-line)] p-2 space-y-2" open>
+        <summary className="text-cyan-300 cursor-pointer">
           Saved monitoring · {watches.length}
         </summary>
-        <p className="text-slate-400">
+        <p className="text-[var(--text-muted)]">
           Watches use the existing watchdog and alerts. Changing watches requires full agent access.
           Alerts do not automatically spend model credits.
         </p>
@@ -523,13 +523,13 @@ export default function MissionPanel({
         {watches.map((watch) => (
           <article
             key={watch.id}
-            className="border-t border-slate-800 py-2 space-y-1 text-slate-300"
+            className="border-t border-[var(--sb-line)] py-2 space-y-1 text-[var(--text-primary)]"
           >
             <strong>
               {watch.paused ? 'Paused' : 'Active'} · {watch.type}
             </strong>
             <p className="break-words">{JSON.stringify(watch.params)}</p>
-            <p className="text-slate-500">
+            <p className="text-[var(--text-muted)]">
               {watch.fires} alerts · last checked{' '}
               {watch.last_checked
                 ? new Date(watch.last_checked * 1000).toLocaleString()
