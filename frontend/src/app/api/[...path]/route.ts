@@ -144,7 +144,7 @@ function hostIsOperatorReachable(req: NextRequest): boolean {
   if (lanModeEnabled()) return false;
   let host = '';
   try {
-    host = new URL(req.nextUrl.origin || 'http://' + (req.headers.get('host') || '')).hostname.toLowerCase();
+    host = new URL(requestOwnOrigin(req)).hostname.toLowerCase();
   } catch {
     return false;
   }
