@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-d22128?style=for-the-badge&labelColor=555" alt="License: AGPL-3.0" /></a>
-  <a href="https://github.com/ArtyomITA/Shadowbroker/stargazers"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FArtyomITA%2FShadowbroker&query=%24.stargazers_count&label=stars&style=for-the-badge&logo=github&labelColor=555&color=f5c518&cacheSeconds=3600" alt="GitHub stars" /></a>
+  <a href="https://github.com/ArtyomITA/Shadowbroker/stargazers"><img src="https://img.shields.io/github/stars/ArtyomITA/Shadowbroker?style=for-the-badge&logo=github&label=stars&labelColor=555&color=f5c518" alt="GitHub stars" /></a>
 </p>
 
 ---
