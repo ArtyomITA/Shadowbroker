@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { fitColumns, NARROW_PX, type ColumnState } from '@/utils/hudColumns';
 import dynamic from 'next/dynamic';
 import { motion } from '@/lib/motion';
-import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Target } from 'lucide-react';
 import WorldviewLeftPanel from '@/components/WorldviewLeftPanel';
 import FinancialPanel from '@/components/FinancialPanel';
 
@@ -1204,7 +1204,7 @@ function DashboardCore() {
                   <ErrorBoundary name="VoiceMicButton">
                     <VoiceMicButton />
                   </ErrorBoundary>
-                  <button type="button" aria-label="Open mission workspace" className="px-2 py-1 border border-cyan-800/70 bg-black/80 text-cyan-300 text-xs font-mono rounded" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}>Missions</button>
+                  <button type="button" aria-label="Open mission workspace" className="sb-chip flex items-center gap-2 px-5 py-2 text-[11px] font-mono tracking-[0.15em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}><Target size={12} aria-hidden="true" />Missions</button>
                   {voice.state.panelOpen && (
                     <ErrorBoundary name="VoiceHudPanel">
                       <VoiceHudPanel onSubmit={voice.submitText} onClose={voice.closePanel} missionWorkspace={voice.missions} />
@@ -1212,7 +1212,7 @@ function DashboardCore() {
                   )}
                 </div>
 
-                <div className="sb-panel sb-statusbar px-6 py-2 flex items-center gap-6" onClick={cycleStyle}>
+                <div className="sb-panel sb-statusbar px-6 py-2 flex items-center gap-6">
                   {/* Coordinates */}
                   <div className="flex flex-col items-center min-w-[140px] sb-wide-only">
                     <div className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em]">
