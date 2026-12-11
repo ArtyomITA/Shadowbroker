@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { POST } from '@/app/api/[...path]/route';
 import { isAllowedBrowserRequest, requestOwnOrigin } from '@/lib/requestOrigin';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -35,5 +36,28 @@ describe('same-origin check behind a 0.0.0.0 bind', () => {
   });
 });
 
-// Vergilius (scheda 61): the operator-client token block of upstream 0b2f987 is not ported
-// (its backend half is missing; loopback trust replaces it), so its two tests are left out.
+describe('operator-client token behind a 0.0.0.0 bind', () => {
+  async function forwardedToken(host: string) {
+    vi.stubEnv('ADMIN_KEY', 'docker-origin-test-key');
+    const upstream = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', upstream);
+    const res = await POST(dockerRequest(host, 'http://' + host), {
+      params: Promise.resolve({ path: ['wormhole', 'join'] }),
+    });
+    expect(res.status).not.toBe(403);
+    return new Headers(upstream.mock.calls[0][1].headers).get('x-sb-operator-client');
+  }
+
+  it('is sent when the browser is on localhost', async () => {
+    expect(await forwardedToken('localhost:3000')).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('is not sent in LAN mode, where every browser signs in', async () => {
+    vi.stubEnv('SHADOWBROKER_LAN_MODE', 'true');
+    expect(await forwardedToken('localhost:3000')).toBeNull();
+  });
+
+  it('is not sent for a public DNS name pointed at the node', async () => {
+    expect(await forwardedToken('rebind.attacker.example:3000')).toBeNull();
+  });
+});
