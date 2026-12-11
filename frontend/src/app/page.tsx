@@ -776,6 +776,9 @@ function DashboardCore() {
     },
     setFilter: (filterKey, values) => setActiveFilters((prev) => ({ ...prev, [filterKey]: values })),
     setSelectedEntity,
+    // §2.6 selectedEntity regen trigger (U6): page-local selection widened
+    // into the hook bindings; only its identity is read.
+    selectedEntity,
     viewSummary: () => ({
       activeLayers: { ...activeLayers, ...layerOverrides },
       filters: activeFilters,
@@ -1164,7 +1167,7 @@ function DashboardCore() {
                   </ErrorBoundary>
                   {voice.state.panelOpen && (
                     <ErrorBoundary name="VoiceHudPanel">
-                      <VoiceHudPanel onSubmit={voice.submitText} onClose={voice.closePanel} />
+                      <VoiceHudPanel onSubmit={voice.submitText} onClose={voice.closePanel} onRequestBrief={voice.requestBrief} />
                     </ErrorBoundary>
                   )}
                 </div>
