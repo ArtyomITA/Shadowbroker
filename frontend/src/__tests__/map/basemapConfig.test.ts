@@ -81,11 +81,11 @@ describe('MaplibreViewer attribution and basemap gating', () => {
     expect(BASEMAP_CONFIG_SOFT_TIMEOUT_MS).toBeLessThan(BASEMAP_CONFIG_HARD_TIMEOUT_MS);
   });
 
-  it('Vergilius: mounts the imagery-ceiling background layer and anchors the four imagery layers to it', () => {
-    expect(VIEWER_SRC).toContain('<Layer id="imagery-ceiling" type="background"');
-    expect(VIEWER_SRC.match(/beforeId="imagery-ceiling"\s/g)).toHaveLength(4);
-    // il soffitto sta prima del primo livello immagine
-    expect(VIEWER_SRC.indexOf('id="imagery-ceiling"')).toBeLessThan(VIEWER_SRC.indexOf('id="esri-world-imagery-layer"'));
+  it('Vergilius: mounts the imagery anchor and anchors the imagery layers to it (upstream 6dda319: sb-imagery-anchor replaces imagery-ceiling)', () => {
+    expect(VIEWER_SRC).toContain('<Source id="sb-imagery-anchor" type="geojson"');
+    expect(VIEWER_SRC.match(/beforeId="sb-imagery-anchor"\s/g)!.length).toBeGreaterThanOrEqual(4);
+    // l'ancora sta prima del primo livello immagine
+    expect(VIEWER_SRC.indexOf('id="sb-imagery-anchor"')).toBeLessThan(VIEWER_SRC.indexOf('id="esri-world-imagery-layer"'));
   });
 
   it('Vergilius: CARTO raster path carries glyphs for the label layers', () => {

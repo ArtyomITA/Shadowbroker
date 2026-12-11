@@ -1,23 +1,38 @@
 <p align="center">
-  <h1 align="center">🛰️ S H A D O W B R O K E R</h1>
+  <img src="frontend/public/brand/sb-mark.webp" alt="ShadowBroker logo" width="120" />
+  <h1 align="center">S H A D O W B R O K E R</h1>
   <p align="center"><strong>Global Threat Intercept — Real-Time Geospatial Intelligence Platform</strong></p>
-  <p align="center">
-
-  </p>
 </p>
+
+<p align="center">
+  <a href="https://shadowbroker.dev"><strong>Website</strong></a> |
+  <a href="https://shadowbroker.dev/map/"><strong>Live map</strong></a> |
+  <a href="https://discord.gg/hTWprYS6gC"><strong>Discord</strong></a> |
+  <a href="https://github.com/BigBodyCobain/Shadowbroker/discussions"><strong>Forum</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://shadowbroker.dev"><img src="https://img.shields.io/badge/website-shadowbroker.dev-00e5ff?style=for-the-badge&labelColor=555" alt="Website: shadowbroker.dev" /></a>
+  <a href="https://shadowbroker.dev/map/"><img src="https://img.shields.io/badge/live_map-look--only_preview-2cf5a0?style=for-the-badge&labelColor=555" alt="Live map: look-only preview" /></a>
+  <a href="https://discord.gg/hTWprYS6gC"><img src="https://img.shields.io/badge/discord-join_the_server-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=555" alt="Discord: join the server" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-d22128?style=for-the-badge&labelColor=555" alt="License: AGPL-3.0" /></a>
+  <a href="https://github.com/ArtyomITA/Shadowbroker/stargazers"><img src="https://img.shields.io/github/stars/ArtyomITA/Shadowbroker?style=for-the-badge&logo=github&label=stars&labelColor=555&color=f5c518" alt="GitHub stars" /></a>
+</p>
+
+<p align="center">
+  <a href="https://news.ycombinator.com/item?id=47300102"><img src="https://img.shields.io/badge/hacker_news-%231_show_hn_of_the_week-ff6600?style=for-the-badge&logo=ycombinator&logoColor=white&labelColor=555" alt="Hacker News: #1 Show HN of the Week" /></a>
+</p>
+
+<p align="center"><sub>Fork maintained by <a href="https://github.com/ArtyomITA">Adrian Ciprian Iancu (ArtyomITA)</a>, based on <a href="https://github.com/BigBodyCobain/Shadowbroker">ShadowBroker</a> by BigBodyCobain</sub></p>
 
 ---
 
-
-
-
-[![ShadowBroker](/uploads/46f99d19fa141a2efba37feee9de8aab/Title.jpg)](https://github.com/user-attachments/assets/248208ec-62f7-49d1-831d-4bd0a1fa6852)
-
-
-
+[![ShadowBroker dashboard](docs/images/dashboard.jpg)](https://shadowbroker.dev)
 
 
 **ShadowBroker** is a decentralized intelligence platform that aggregates real-time, multi-domain OSINT telemetry from 60+ live intelligence feeds into a single dark-ops map interface. Aircraft, ships, satellites, conflict zones, CCTV networks, GPS jamming, internet-connected devices, police scanners, mesh radio nodes, and breaking geopolitical events — all updating in real time on one screen, as well as an obfuscated communications protocol and information exchange infrastructure.
+
+https://github.com/user-attachments/assets/248208ec-62f7-49d1-831d-4bd0a1fa6852
 
 <details>
 <summary>🛰️ Project Description</summary>
@@ -438,7 +453,7 @@ Adapted from the [OSIRIS](https://github.com/simplifaisoul/osiris) recon stack (
 * **Measurement Tool** — Point-to-point distance & bearing measurement on the map
 * **LOCATE Bar** — Search by coordinates (31.8, 34.8) or place name (Tehran, Strait of Hormuz) to fly directly to any location — geocoded via OpenStreetMap Nominatim
 
-![Gaza](https://gitlab.com/bigbodycobain/Shadowbroker/uploads/c55a0c8d49e5e05c6cd094279e6e089b/gaza-screenshot.jpg)
+![ShadowBroker dashboard in FLIR mode](docs/images/dashboard-flir.jpg)
 
 ### 🤖 Agentic AI Command Channel — OpenClaw + Compatible Agents (expanded in v0.9.7)
 
