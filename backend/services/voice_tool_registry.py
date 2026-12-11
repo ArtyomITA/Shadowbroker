@@ -96,6 +96,36 @@ def _load_client_fixture() -> list[dict[str, Any]]:
     return [dict(entry) for entry in tools]
 
 
+def _norm_ptype(ptype: Any) -> Any:
+    """Vergilius manifest entries use loose type names (int, bool, list[...], int|string)."""
+    if not isinstance(ptype, str) or ptype in _PARAM_TYPES:
+        return ptype
+    low = ptype.strip().lower()
+    if low in ("int", "integer"):
+        return "integer"
+    if low in ("bool", "boolean"):
+        return "boolean"
+    if low in ("number", "float"):
+        return "float"
+    if low.startswith("list") or low == "array":
+        return "array"
+    if low in ("dict", "object"):
+        return "object"
+    # shortcut: union types (int|string) fall to string, whose coercion accepts numbers
+    return "string" if "|" in low else ptype
+
+
+def _normalize_param_types(entry: dict[str, Any]) -> dict[str, Any]:
+    params = entry.get("parameters")
+    if not isinstance(params, dict):
+        return entry
+    fixed = {
+        name: ({**spec, "type": _norm_ptype(spec.get("type"))} if isinstance(spec, dict) else spec)
+        for name, spec in params.items()
+    }
+    return {**entry, "parameters": fixed}
+
+
 def _server_metadata() -> dict[str, dict[str, Any]]:
     """Per-command rich metadata published by ``agent_tool_manifest()``.
 
@@ -109,7 +139,7 @@ def _server_metadata() -> dict[str, dict[str, Any]]:
     except Exception as exc:  # pragma: no cover - defensive; tests import it fine
         logger.warning("voice registry: agent tool metadata unavailable: %s", exc)
         return {}
-    return {entry["name"]: entry for entry in _AGENT_TOOLS if isinstance(entry, dict) and entry.get("name")}
+    return {entry["name"]: _normalize_param_types(entry) for entry in _AGENT_TOOLS if isinstance(entry, dict) and entry.get("name")}
 
 
 def _base_server_entry(cmd: str, cmd_type: str) -> dict[str, Any]:
@@ -166,7 +196,12 @@ def build_manifest(include_client: bool = True) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
 
-    for cmd in sorted(READ_COMMANDS | WRITE_COMMANDS):
+    # Vergilius ports the same verbs as server commands (view bus); on a name clash the
+    # voice client verb wins: it runs in the browser straight on the map control bus.
+    client_entries = _load_client_fixture() if include_client else []
+    client_names = {str(e.get("name")) for e in client_entries}
+
+    for cmd in sorted((READ_COMMANDS | WRITE_COMMANDS) - client_names):
         cmd_type = "write" if cmd in WRITE_COMMANDS else "read"
         entry = _base_server_entry(cmd, cmd_type)
         meta = metadata.get(cmd)
@@ -181,7 +216,7 @@ def build_manifest(include_client: bool = True) -> list[dict[str, Any]]:
         entries.append(entry)
 
     if include_client:
-        for entry in _load_client_fixture():
+        for entry in client_entries:
             _check_entry_schema(entry, f"client:{entry.get('name')}")
             if entry["name"] in seen:
                 raise ValueError(f"client tool collides with server tool: {entry['name']}")
