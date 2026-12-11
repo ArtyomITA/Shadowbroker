@@ -301,6 +301,22 @@ export function buildCctvGeoJSON(cameras?: CCTVCamera[], inView?: InViewFilter):
 
 // ─── KiwiSDR Receivers ─────────────────────────────────────────────────────
 
+function kiwisdrProps(k: KiwiSDR, id: number) {
+  return {
+    id,
+    type: 'kiwisdr',
+    name: k.name || 'Unknown SDR',
+    url: k.url || '',
+    users: k.users || 0,
+    users_max: k.users_max || 0,
+    bands: k.bands || '',
+    antenna: k.antenna || '',
+    location: k.location || '',
+    lat: k.lat,
+    lon: k.lon,
+  };
+}
+
 export function buildKiwisdrGeoJSON(receivers?: KiwiSDR[], inView?: InViewFilter): FC {
   if (!receivers?.length) return null;
   return {
@@ -309,22 +325,22 @@ export function buildKiwisdrGeoJSON(receivers?: KiwiSDR[], inView?: InViewFilter
       .filter((k) => k.lat != null && k.lon != null && (!inView || inView(k.lat, k.lon)))
       .map((k, i) => ({
         type: 'Feature' as const,
-        properties: {
-          id: i,
-          type: 'kiwisdr',
-          name: k.name || 'Unknown SDR',
-          url: k.url || '',
-          users: k.users || 0,
-          users_max: k.users_max || 0,
-          bands: k.bands || '',
-          antenna: k.antenna || '',
-          location: k.location || '',
-          lat: k.lat,
-          lon: k.lon,
-        },
+        properties: kiwisdrProps(k, i),
         geometry: { type: 'Point' as const, coordinates: [k.lon, k.lat] },
       })),
   };
+}
+
+// The assistant's amber rings carry only a point. At the zoom the radio answer frames, the
+// receivers under them are merged into clusters (no single `kiwisdr-layer` feature to click), so
+// the ring itself opens the receiver card: look the receiver up by position (~100 m).
+export function kiwisdrAtPoint(receivers: KiwiSDR[] | undefined, lng: number, lat: number) {
+  const k = receivers?.find(
+    (r) => r.lat != null && r.lon != null && Math.abs(r.lat - lat) < 1e-3 && Math.abs(r.lon - lng) < 1e-3,
+  );
+  if (!k) return null;
+  const props = kiwisdrProps(k, 0);
+  return { id: props.name, type: 'kiwisdr', name: props.name, extra: props };
 }
 
 // ─── PSK Reporter Spots ─────────────────────────────────────────────────────

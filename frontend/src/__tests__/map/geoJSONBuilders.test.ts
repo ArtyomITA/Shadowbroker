@@ -4,6 +4,7 @@ import {
   buildJammingGeoJSON,
   buildCctvGeoJSON,
   buildKiwisdrGeoJSON,
+  kiwisdrAtPoint,
   buildFirmsGeoJSON,
   buildInternetOutagesGeoJSON,
   buildDataCentersGeoJSON,
@@ -187,6 +188,27 @@ describe('buildKiwisdrGeoJSON', () => {
     expect(result!.features).toHaveLength(1);
     expect(result!.features[0].properties?.name).toBe('Berlin SDR');
     expect(result!.features[0].properties?.users).toBe(3);
+  });
+});
+
+describe('kiwisdrAtPoint', () => {
+  const receivers: KiwiSDR[] = [
+    { lat: 45.48, lon: 9.186, name: 'Milano Sdr', url: 'http://milano.test:8073', users: 1, users_max: 4 },
+    { lat: 45.77, lon: 9.13, name: 'Capiago', url: 'http://capiago.test:8073' },
+  ];
+
+  it('finds the receiver under an amber ring by position', () => {
+    const hit = kiwisdrAtPoint(receivers, 9.1861, 45.4801);
+    expect(hit?.type).toBe('kiwisdr');
+    expect(hit?.name).toBe('Milano Sdr');
+    expect(hit?.extra.url).toBe('http://milano.test:8073');
+    expect(hit?.extra.lat).toBe(45.48);
+    expect(hit?.extra.lon).toBe(9.186);
+  });
+
+  it('returns null when no receiver is at that point or there is no list', () => {
+    expect(kiwisdrAtPoint(receivers, 10.5, 45.0)).toBeNull();
+    expect(kiwisdrAtPoint(undefined, 9.186, 45.48)).toBeNull();
   });
 });
 

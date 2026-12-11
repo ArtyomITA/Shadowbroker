@@ -183,6 +183,7 @@ import {
   telegramClusterKey,
   telegramClusterNearNewsAlert,
   telegramMapPinCoords,
+  kiwisdrAtPoint,
 } from '@/components/map/geoJSONBuilders';
 
 import { useViewportBounds } from '@/components/map/hooks/useViewportBounds';
@@ -1800,6 +1801,7 @@ const MaplibreViewer = ({
     cctvGeoJSON && 'cctv-layer',
     kiwisdrGeoJSON && 'kiwisdr-clusters',
     kiwisdrGeoJSON && 'kiwisdr-layer',
+    agentHighlightGeoJSON && 'agent-highlight-ring',
     pskReporterGeoJSON && 'psk-reporter-clusters',
     pskReporterGeoJSON && 'psk-reporter-layer',
     satnogsGeoJSON && 'satnogs-clusters',
@@ -2035,7 +2037,7 @@ const MaplibreViewer = ({
           }
           // Pin placement mode
           if (pinPlacementMode) {
-            const clickedFeature = e.features?.[0];
+            const clickedFeature = e.features?.find((f) => f.layer?.id !== 'agent-highlight-ring');
             const clickedProps = clickedFeature?.properties || {};
             const isEntity = clickedFeature && clickedProps.type && clickedProps.id && !clickedProps.cluster;
             setPendingPin({
@@ -2066,10 +2068,23 @@ const MaplibreViewer = ({
             // and renders above entity layers. If an entity (flight, ship,
             // SDR receiver, etc.) is also under the cursor, prefer it — the
             // AOI should only win when the user clicks empty space inside it.
-            const nonAoiFeature = e.features.find(
-              (f) => f.layer?.id !== 'sar-aois-fill',
-            );
-            const feature = nonAoiFeature ?? e.features[0];
+            // The assistant's ring over a KiwiSDR receiver opens its card (TUNE IN) even when the
+            // receiver is merged into a cluster at the framed zoom and has no feature of its own.
+            const ring = e.features.find((f) => f.layer?.id === 'agent-highlight-ring');
+            if (ring && ring.geometry.type === 'Point' && String(ring.properties?.id ?? '').startsWith('kiwisdr:')) {
+              const kiwi = kiwisdrAtPoint(data?.kiwisdr, ring.geometry.coordinates[0], ring.geometry.coordinates[1]);
+              if (kiwi) {
+                onEntityClick?.(kiwi);
+                return;
+              }
+            }
+            const underRing = e.features.filter((f) => f.layer?.id !== 'agent-highlight-ring');
+            const nonAoiFeature = underRing.find((f) => f.layer?.id !== 'sar-aois-fill');
+            const feature = nonAoiFeature ?? underRing[0];
+            if (!feature) {
+              onEntityClick?.(null);
+              return;
+            }
             const props = feature.properties || {};
 
             // If the clicked feature is a cluster, zoom into it instead of selecting an entity
