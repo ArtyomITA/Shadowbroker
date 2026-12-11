@@ -23,7 +23,7 @@
   <a href="https://news.ycombinator.com/item?id=47300102"><img src="https://img.shields.io/badge/hacker_news-%231_show_hn_of_the_week-ff6600?style=for-the-badge&logo=ycombinator&logoColor=white&labelColor=555" alt="Hacker News: #1 Show HN of the Week" /></a>
 </p>
 
-<p align="center"><sub>Fork mantenuto da <a href="https://github.com/ArtyomITA">Adrian Ciprian Iancu (ArtyomITA)</a>, basato su <a href="https://github.com/BigBodyCobain/Shadowbroker">ShadowBroker</a> di BigBodyCobain</sub></p>
+<p align="center"><sub>Fork maintained by <a href="https://github.com/ArtyomITA">Adrian Ciprian Iancu (ArtyomITA)</a>, based on <a href="https://github.com/BigBodyCobain/Shadowbroker">ShadowBroker</a> by BigBodyCobain</sub></p>
 
 ---
 
