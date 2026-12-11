@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     MESH_MQTT_EXTRA_ROOTS: str = ""
     MESH_MQTT_EXTRA_TOPICS: str = ""
     MESH_MQTT_INCLUDE_DEFAULT_ROOTS: bool = True
+    # Upstream turns Reticulum on by default. On this install it stays OFF:
+    # enabling it starts a Tor tunnel to the fleet hub and announces this node.
+    # Set MESH_RNS_ENABLED=true on purpose; see MESH_RNS_HUB_* below.
     MESH_RNS_ENABLED: bool = False
     MESH_ARTI_ENABLED: bool = False
     # When true, trust wormhole_status.json ready bit if the child process is
@@ -90,6 +93,26 @@ class Settings(BaseSettings):
     MESH_RNS_ASPECT: str = "infonet"
     MESH_RNS_IDENTITY_PATH: str = ""
     MESH_RNS_PEERS: str = ""
+    # Hub this node links to through Tor ("host:port"; empty = fleet default).
+    MESH_RNS_HUB_ONION: str = ""
+    # Hub address for the direct link used only when Tor is down and the user
+    # agreed to send with weaker privacy (empty = fleet default).
+    MESH_RNS_HUB_DIRECT: str = ""
+    # Non-zero makes this node a hub listening on that port (the seed).
+    MESH_RNS_HUB_LISTEN_PORT: int = 0
+    # Reticulum local-network discovery. Off: it shows this node to the LAN.
+    MESH_RNS_LAN_ENABLED: bool = False
+    # Reticulum config folder (empty = <data>/reticulum, generated on start).
+    MESH_RNS_CONFIG_DIR: str = ""
+    MESH_RNS_ANNOUNCE_INTERVAL_S: int = 900
+    # Each node passes a message it has not seen before on to this many peers.
+    MESH_RNS_GOSSIP_FANOUT: int = 3
+    MESH_RNS_GOSSIP_TTL: int = 6
+    # How often a node asks peers for DMs that arrived while it was away.
+    MESH_RNS_MAILBOX_PULL_S: int = 300
+    # How long relayed DMs are kept for recipients that are offline.
+    MESH_RNS_MAILBOX_TTL_S: int = 86400
+    MESH_RNS_MAILBOX_MAX_ITEMS: int = 5000
     MESH_RNS_DANDELION_HOPS: int = 2
     MESH_RNS_DANDELION_DELAY_MS: int = 400
     MESH_RNS_CHURN_INTERVAL_S: int = 300
