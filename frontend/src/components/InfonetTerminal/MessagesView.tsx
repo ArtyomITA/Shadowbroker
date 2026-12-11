@@ -49,7 +49,8 @@ import {
 import {
   purgeBrowserDmState,
   ratchetDecryptDM,
-  ratchetEncryptDM,
+  ratchetEncryptDMEnvelope,
+  type DmCiphertextMeta,
 } from '@/mesh/meshDmWorkerClient';
 import {
   addContact,
@@ -110,9 +111,11 @@ import {
 } from '@/mesh/wormholeIdentityClient';
 import {
   updatePrivateDeliveryAction,
+  type PrivateDeliveryActionCode,
   type PrivateDeliveryItem,
   type PrivateDeliverySummary,
 } from '@/mesh/wormholeClient';
+import PrivateDeliveryApprovalButtons from '@/components/InfonetTerminal/PrivateDeliveryApprovalButtons';
 import {
   buildDmTrustHint,
   dmTrustPrimaryActionLabel,
@@ -545,15 +548,21 @@ function isDeliveryPendingContact(contact?: Contact): boolean {
   return hasInviteLookup && !hasDeliveryKey;
 }
 
-function preservePendingDeliveryContacts(
+export function preservePendingDeliveryContacts(
   hydratedContacts: Record<string, Contact>,
   currentContacts: Record<string, Contact>,
   locallySavedContactIds: ReadonlySet<string> = new Set(),
 ): Record<string, Contact> {
   const mergedContacts = { ...hydratedContacts };
+  const replacedPendingIds = new Set(
+    Object.values(hydratedContacts)
+      .map((contact) => String(contact?.replacesPendingPeerId || '').trim())
+      .filter(Boolean),
+  );
   for (const [peerId, contact] of Object.entries(currentContacts)) {
     if (
       !mergedContacts[peerId] &&
+      !replacedPendingIds.has(peerId) &&
       (isDeliveryPendingContact(contact) || locallySavedContactIds.has(peerId))
     ) {
       mergedContacts[peerId] = contact;
@@ -737,9 +746,10 @@ async function decryptKnownContactMessage(
   senderId: string,
   contact: Contact,
   ciphertext: string,
+  meta?: DmCiphertextMeta,
 ): Promise<string> {
   try {
-    return await ratchetDecryptDM(senderId, ciphertext);
+    return await ratchetDecryptDM(senderId, ciphertext, meta);
   } catch {
     const sharedKey = await deriveSharedKey(String(contact.dhPubKey || ''));
     return decryptDM(ciphertext, sharedKey);
@@ -1093,7 +1103,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
   }, [dmLaneReady, syncSecureMailRuntime]);
 
   const handlePrivateDeliveryAction = useCallback(
-    async (itemId: string, action: 'wait' | 'relay') => {
+    async (itemId: string, action: PrivateDeliveryActionCode) => {
       setPrivateDeliveryBusyId(itemId);
       setComposeError('');
       try {
@@ -1388,7 +1398,10 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
       if (contact?.dhPubKey) {
         let plaintext = '';
         try {
-          plaintext = await decryptKnownContactMessage(senderId, contact, envelope.ciphertext);
+          plaintext = await decryptKnownContactMessage(senderId, contact, envelope.ciphertext, {
+            format: envelope.format,
+            sessionWelcome: envelope.session_welcome,
+          });
         } catch {
           return {
             id: `mail-${envelope.msg_id}`,
@@ -1849,7 +1862,15 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
       if (pendingItems.length === 0) return;
 
       let localKeyReady = false;
-      for (const item of pendingItems) {
+      for (const queued of pendingItems) {
+        // Mail queued for a contact saved before its keys arrived is
+        // addressed to the invite's id; the finished contact replaces it.
+        const replacement = availableContacts[queued.recipientId]
+          ? ''
+          : Object.keys(availableContacts).find(
+              (peerId) => availableContacts[peerId]?.replacesPendingPeerId === queued.recipientId,
+            ) || '';
+        const item = replacement ? { ...queued, recipientId: replacement } : queued;
         const contact = availableContacts[item.recipientId];
         const recipientDhPub = String(contact?.dhPubKey || '').trim();
         if (!recipientDhPub || pendingDeliveryRetryRef.current.has(item.id)) {
@@ -1862,7 +1883,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             localKeyReady = true;
           }
           const recipientId = preferredDmPeerId(item.recipientId, contact);
-          const ciphertext = await ratchetEncryptDM(
+          const sealed = await ratchetEncryptDMEnvelope(
             item.recipientId,
             recipientDhPub,
             encodeMailPayload(item.subject, item.body),
@@ -1873,7 +1894,9 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             identity: activeIdentity,
             recipientId,
             recipientDhPub,
-            ciphertext,
+            ciphertext: sealed.ciphertext,
+            format: sealed.format,
+            sessionWelcome: sealed.sessionWelcome,
             msgId: item.msgId,
             timestamp: item.timestamp,
             deliveryClass: 'shared',
@@ -1946,7 +1969,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
       if (existingContact?.dhPubKey) {
         await ensureLocalDmKey(activeIdentity);
         const recipientId = preferredDmPeerId(recipient, existingContact);
-        const ciphertext = await ratchetEncryptDM(
+        const sealed = await ratchetEncryptDMEnvelope(
           recipient,
           String(existingContact.dhPubKey || ''),
           encodeMailPayload(subject, body),
@@ -1962,7 +1985,9 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
           identity: activeIdentity,
           recipientId,
           recipientDhPub: String(existingContact.dhPubKey || ''),
-          ciphertext,
+          ciphertext: sealed.ciphertext,
+          format: sealed.format,
+          sessionWelcome: sealed.sessionWelcome,
           msgId,
           timestamp,
           deliveryClass: 'shared',
@@ -2025,7 +2050,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
       let ciphertext = '';
       if (await canUseWormholeBootstrap()) {
         try {
-          ciphertext = await bootstrapEncryptAccessRequest(recipient, offerPlaintext);
+          ciphertext = await bootstrapEncryptAccessRequest(recipient, offerPlaintext, lookupHandle);
         } catch {
           ciphertext = '';
         }
@@ -2140,7 +2165,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
         let ciphertext = '';
         if (await canUseWormholeBootstrap()) {
           try {
-            ciphertext = await bootstrapEncryptAccessRequest(recipient, offerPlaintext);
+            ciphertext = await bootstrapEncryptAccessRequest(recipient, offerPlaintext, shortAddress);
           } catch {
             ciphertext = '';
           }
@@ -2268,7 +2293,11 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
       setInviteImportBlob('');
       setInviteImportDetailsOpen(false);
       setInviteImportAlias('');
-      setComposeStatus(`Contact saved: ${importedName}.`);
+      setComposeStatus(
+        result.pending_prekey
+          ? `Contact saved: ${importedName}. Their node has not answered yet; mail you write now is sealed and sent once it does.`
+          : `Contact saved: ${importedName}.`,
+      );
       if (result.pending_prekey) {
         setActiveTab('contacts');
       } else {
@@ -3142,24 +3171,19 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
                           {detail}
                         </div>
                         {approval.required && (
-                          <div className="mt-4 flex flex-wrap gap-3">
-                            <button
-                              type="button"
-                              onClick={() => handlePrivateDeliveryAction(item.id, 'wait')}
-                              disabled={busy}
-                              className="border border-cyan-500/40 bg-cyan-950/20 px-4 py-2 text-[11px] uppercase tracking-[0.16em] text-cyan-200 disabled:opacity-60"
-                            >
-                              Keep waiting
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handlePrivateDeliveryAction(item.id, 'relay')}
-                              disabled={busy}
-                              className="border border-gray-700 bg-transparent px-4 py-2 text-[11px] uppercase tracking-[0.16em] text-gray-200 disabled:opacity-60"
-                            >
-                              Send via relay
-                            </button>
-                          </div>
+                          <PrivateDeliveryApprovalButtons
+                            tone="cyan"
+                            busy={busy}
+                            actions={
+                              approval.actions && approval.actions.length
+                                ? approval.actions
+                                : [
+                                    { code: 'wait', label: 'Keep waiting', emphasis: 'primary' },
+                                    { code: 'relay', label: 'Send via relay', emphasis: 'secondary' },
+                                  ]
+                            }
+                            onAction={(code) => void handlePrivateDeliveryAction(item.id, code)}
+                          />
                         )}
                       </div>
                     );

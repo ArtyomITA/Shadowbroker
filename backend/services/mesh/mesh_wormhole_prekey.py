@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import random
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -86,12 +87,45 @@ def _fleet_peer_lookup_user_agent() -> str:
     return "Mozilla/5.0 (compatible; ShadowbrokerMesh/1.0)"
 
 
+# Marks a lookup one node sends to another while searching for an invite.
+PEER_LOOKUP_HEADER = "X-Shadowbroker-Peer-Lookup"
+
+
+def is_peer_originated_lookup(headers: Any) -> bool:
+    """True when another node sent this lookup as part of its own search.
+
+    A node answers such a lookup from what it holds and never searches further
+    on the asker's behalf; otherwise one lookup re-fans out at every hop and
+    floods the network. Older nodes don't send the header but do send the
+    fleet user agent.
+    """
+    try:
+        if str(headers.get(PEER_LOOKUP_HEADER, "") or "").strip():
+            return True
+        agent = str(headers.get("user-agent", "") or "")
+    except Exception:
+        return False
+    if not agent:
+        return False
+    return agent == _fleet_peer_lookup_user_agent() or "ShadowbrokerMesh/" in agent
+
+
 _INVITE_LOOKUP_MAX_ELAPSED_S = 120
 _INVITE_LOOKUP_MAX_BOOTSTRAP_PEERS = 3
 _INVITE_LOOKUP_MAX_PUSH_PEERS = 16
 _INVITE_LOOKUP_PARALLEL_WORKERS = 8
 _INVITE_LOOKUP_HINT_ATTEMPTS = 2
 _PEER_LOOKUP_UNAVAILABLE = "peer prekey lookup unavailable"
+
+
+def _hinted_lookup_timeout(peer_url: str) -> tuple[int, int]:
+    """Timeout for the one relay the sender named. Building a circuit to an
+    onion service routinely takes longer than 5 s, so onion hints get room."""
+    from services.mesh.mesh_router import peer_transport_kind
+
+    if peer_transport_kind(peer_url) == "onion":
+        return (30, 45)
+    return (5, 20)
 
 
 def _invite_lookup_request_timeout(peer_url: str) -> tuple[int, int]:
@@ -123,16 +157,18 @@ def _discovered_push_peer_urls(*, limit: int = _INVITE_LOOKUP_MAX_PUSH_PEERS) ->
     try:
         from services.mesh.mesh_router import authenticated_push_peer_urls
 
+        from services.mesh.mesh_gate_peer_schedule import prioritized_peer_urls
+
         seeds = _bootstrap_seed_peer_urls()
-        peers: list[str] = []
+        candidates: list[str] = []
         for peer in authenticated_push_peer_urls():
             normalized = str(peer or "").strip().rstrip("/")
             if not normalized or normalized in seeds:
                 continue
-            peers.append(normalized)
-            if len(peers) >= max(1, int(limit or 1)):
-                break
-        return peers
+            candidates.append(normalized)
+        # Live and vouched-for peers first; the first N in store order are
+        # usually dead swarm entries.
+        return prioritized_peer_urls(candidates, limit=max(1, int(limit or 1)))
     except Exception:
         return []
 
@@ -169,16 +205,56 @@ def _prioritized_invite_lookup_peer_urls(*, preferred: list[str] | None = None) 
     return ordered
 
 
+# A short address names no node, so finding its owner means searching the
+# peer pool, which can take a minute over Tor. Sending a contact request looks
+# the same address up twice (once for the key, once to seal the request), so
+# remember which peer answered and ask it first next time. In memory only,
+# keyed by a hash of the token, and forgotten after a while.
+_ANSWERED_LOOKUP_PEER_TTL_S = 30 * 60
+_ANSWERED_LOOKUP_PEERS: dict[str, tuple[str, float]] = {}
+_ANSWERED_LOOKUP_LOCK = threading.Lock()
+
+
+def _lookup_token_key(token: str) -> str:
+    return hashlib.sha256(str(token or "").strip().encode("utf-8")).hexdigest()
+
+
+def _remember_lookup_peer(token: str, peer_url: str) -> None:
+    peer = str(peer_url or "").strip().rstrip("/")
+    if not str(token or "").strip() or not peer:
+        return
+    now = time.time()
+    with _ANSWERED_LOOKUP_LOCK:
+        for key, (_peer, seen) in list(_ANSWERED_LOOKUP_PEERS.items()):
+            if now - seen > _ANSWERED_LOOKUP_PEER_TTL_S:
+                _ANSWERED_LOOKUP_PEERS.pop(key, None)
+        _ANSWERED_LOOKUP_PEERS[_lookup_token_key(token)] = (peer, now)
+
+
+def _remembered_lookup_peer(token: str) -> str:
+    with _ANSWERED_LOOKUP_LOCK:
+        entry = _ANSWERED_LOOKUP_PEERS.get(_lookup_token_key(token))
+    if not entry or time.time() - entry[1] > _ANSWERED_LOOKUP_PEER_TTL_S:
+        return ""
+    return entry[0]
+
+
 def _preferred_invite_lookup_peer_urls(lookup_token: str) -> list[str]:
     token = str(lookup_token or "").strip()
     if not token:
         return []
+    peers: list[str] = []
+    remembered = _remembered_lookup_peer(token)
+    if remembered:
+        peers.append(remembered)
     try:
         from services.mesh.mesh_wormhole_contacts import list_wormhole_dm_contacts
     except Exception:
-        return []
-    peers: list[str] = []
-    for contact in list_wormhole_dm_contacts() or []:
+        return peers
+    contacts = list_wormhole_dm_contacts() or {}
+    # The store is keyed by peer id; walk the contact records, not the keys.
+    records = contacts.values() if isinstance(contacts, dict) else contacts
+    for contact in records:
         if not isinstance(contact, dict):
             continue
         if str(contact.get("invitePinnedPrekeyLookupHandle", "") or "").strip() != token:
@@ -225,6 +301,7 @@ def _peer_http_request(
         "headers": dict(headers or {}),
         "timeout": resolved_timeout,
     }
+    proxy_refusal = ""
     try:
         from main import _infonet_peer_requests_proxies
 
@@ -232,8 +309,12 @@ def _peer_http_request(
         proxies = _infonet_peer_requests_proxies(proxy_peer_url)
         if proxies:
             request_kwargs["proxies"] = proxies
-    except Exception:
-        pass
+    except Exception as exc:
+        proxy_refusal = str(exc) or type(exc).__name__
+    if "proxies" not in request_kwargs and str(parsed.hostname or "").lower().endswith(".onion"):
+        # Without Tor an onion name cannot resolve; sending it directly only
+        # leaks the lookup to the local resolver and fails anyway.
+        raise OSError(proxy_refusal or "onion peer needs Tor")
     if method.upper() == "GET":
         return requests.get(normalized, **request_kwargs)
     request_kwargs["data"] = body_bytes or b""
@@ -261,7 +342,21 @@ def _fetch_dm_prekey_bundle_from_peer_lookup(lookup_token: str) -> dict[str, Any
         settings = get_settings()
         # Issue #256: secret check moved per-peer below. We still bail out
         # cleanly when there are no peers configured at all.
-        peers = authenticated_push_peer_urls()
+        from services.mesh.mesh_gate_peer_schedule import prioritized_peer_urls
+
+        # Bounded and best-first: this used to try every known peer in store
+        # order at the full relay timeout, which with a large swarm meant the
+        # request never returned.
+        # Seeds are left out unless nothing else is known: they would sort
+        # first, and lookups should not all land on the same few seeds.
+        seeds = set(_bootstrap_seed_peer_urls())
+        push_peers = list(authenticated_push_peer_urls())
+        non_seed = [
+            peer for peer in push_peers if str(peer or "").strip().rstrip("/") not in seeds
+        ]
+        peers = prioritized_peer_urls(
+            non_seed or push_peers, limit=_INVITE_LOOKUP_MAX_PUSH_PEERS
+        )
         if not peers:
             return {"ok": False, "detail": "peer prekey lookup unavailable"}
         timeout = max(1, _safe_int(getattr(settings, "MESH_RELAY_PUSH_TIMEOUT_S", 10) or 10, 10))
@@ -275,7 +370,11 @@ def _fetch_dm_prekey_bundle_from_peer_lookup(lookup_token: str) -> dict[str, Any
         separators=(",", ":"),
     ).encode("utf-8")
     last_detail = ""
+    deadline = time.time() + _INVITE_LOOKUP_MAX_ELAPSED_S
     for peer_url in peers:
+        if time.time() >= deadline:
+            last_detail = last_detail or "peer prekey lookup timed out"
+            break
         normalized_peer_url = str(peer_url or "").strip().rstrip("/")
         if not normalized_peer_url:
             continue
@@ -394,13 +493,15 @@ def _try_public_prekey_lookup_peer(
             headers={
                 "Accept": "application/json",
                 "User-Agent": _fleet_peer_lookup_user_agent(),
+                PEER_LOOKUP_HEADER: "1",
             },
             timeout=resolved_timeout,
         )
         raw = response.content[: 256 * 1024]
         payload = json.loads(raw.decode("utf-8"))
     except (json.JSONDecodeError, OSError, Exception) as exc:
-        logger.debug("public prekey lookup failed for %s: %s", normalized_peer_url, type(exc).__name__)
+        # Type only: request errors quote the URL, which holds the lookup token.
+        logger.info("DM key lookup at a peer failed: %s", type(exc).__name__)
         return {"ok": False, "detail": _PEER_LOOKUP_UNAVAILABLE}
     if not isinstance(payload, dict):
         return {"ok": False, "detail": "invalid peer response"}
@@ -434,6 +535,9 @@ def _fetch_dm_prekey_bundle_from_public_lookup(
     if not token:
         return {"ok": False, "detail": "lookup token required"}
     preferred = list(_preferred_invite_lookup_peer_urls(token))
+    # Peers named by the invite itself (saved on the contact) hold the
+    # owner's keys; they get the same patience as a caller's hint.
+    owner_peers = set(preferred)
     for peer in list(extra_preferred_peer_urls or []):
         normalized = str(peer or "").strip().rstrip("/")
         if normalized and normalized not in preferred:
@@ -448,17 +552,24 @@ def _fetch_dm_prekey_bundle_from_public_lookup(
         str(peer or "").strip().rstrip("/") for peer in list(extra_preferred_peer_urls or [])
     } - {""}
     hinted_only = bool(hinted_peers)
+    owner_peers |= hinted_peers
     deadline = time.time() + _INVITE_LOOKUP_MAX_ELAPSED_S
     for peer_url in preferred:
         # Onion round trips to a busy node often take 10-30 s, so the invite
-        # owner's peer gets its transport's full timeout and one retry when
-        # the request itself failed (not when the peer answered "not found").
-        attempts = _INVITE_LOOKUP_HINT_ATTEMPTS if peer_url in hinted_peers else 1
+        # owner's peer gets a circuit-sized timeout and one retry when the
+        # request itself failed (not when the peer answered "not found").
+        owner_peer = peer_url in owner_peers
+        attempts = _INVITE_LOOKUP_HINT_ATTEMPTS if owner_peer else 1
         for _attempt in range(attempts):
             if time.time() >= deadline:
                 break
-            hinted = _try_public_prekey_lookup_peer(peer_url, encoded)
+            hinted = _try_public_prekey_lookup_peer(
+                peer_url,
+                encoded,
+                timeout=_hinted_lookup_timeout(peer_url) if owner_peer else None,
+            )
             if hinted.get("ok"):
+                _remember_lookup_peer(token, peer_url)
                 return hinted
             last_detail = str(hinted.get("detail", "") or last_detail)
             if last_detail != _PEER_LOOKUP_UNAVAILABLE:
@@ -470,7 +581,10 @@ def _fetch_dm_prekey_bundle_from_public_lookup(
         return {"ok": False, "detail": last_detail or "Prekey bundle not found"}
     deadline = time.time() + _INVITE_LOOKUP_MAX_ELAPSED_S
     workers = min(_INVITE_LOOKUP_PARALLEL_WORKERS, max(1, len(remaining_peers)))
-    with ThreadPoolExecutor(max_workers=workers) as executor:
+    # Leave at the deadline: a dead onion peer can hold a worker for 45 s,
+    # and waiting for every in-flight request kept the sender stuck for minutes.
+    executor = ThreadPoolExecutor(max_workers=workers)
+    try:
         futures = {
             executor.submit(_try_public_prekey_lookup_peer, peer_url, encoded): peer_url
             for peer_url in remaining_peers
@@ -484,7 +598,7 @@ def _fetch_dm_prekey_bundle_from_public_lookup(
             if not done:
                 break
             for future in done:
-                futures.pop(future, None)
+                answered_by = futures.pop(future, None)
                 try:
                     result = future.result()
                 except Exception as exc:
@@ -493,11 +607,14 @@ def _fetch_dm_prekey_bundle_from_public_lookup(
                 if isinstance(result, dict) and result.get("ok"):
                     for pending in futures:
                         pending.cancel()
+                    _remember_lookup_peer(token, str(answered_by or ""))
                     return result
                 if isinstance(result, dict):
                     last_detail = str(result.get("detail", "") or last_detail)
         for pending in futures:
             pending.cancel()
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
     return {"ok": False, "detail": last_detail or "Prekey bundle not found"}
 
 
