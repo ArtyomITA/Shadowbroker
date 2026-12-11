@@ -2451,7 +2451,7 @@ _gate_push_last_count: dict[str, dict[str, int]] = {}  # peer â†’ {gate_id 
 def _http_gate_push_loop() -> None:
     """Background thread: push new gate messages to HTTP peers."""
     import requests as _requests
-    from services.mesh.mesh_hashchain import gate_store
+    from services.mesh.mesh_hashchain import gate_store, private_gate_wire_events
 
     while not _NODE_SYNC_STOP.is_set():
         try:
@@ -2501,8 +2501,10 @@ def _http_gate_push_loop() -> None:
                         continue
 
                     try:
+                        # Wire copies: no local-only fields, plus the ledger
+                        # link the receiver needs to check the event id.
                         body_bytes = json_mod.dumps(
-                            {"events": batch},
+                            {"events": private_gate_wire_events(batch)},
                             sort_keys=True,
                             separators=(",", ":"),
                             ensure_ascii=False,
@@ -5931,6 +5933,7 @@ async def gate_peer_push(request: Request):
             "public_key": str(evt_dict.get("public_key", "") or ""),
             "public_key_algo": str(evt_dict.get("public_key_algo", "") or ""),
             "protocol_version": str(evt_dict.get("protocol_version", "") or ""),
+            "prev_hash": str(evt_dict.get("prev_hash", "") or ""),
             "payload": {
                 "ciphertext": str(payload.get("ciphertext", "") or ""),
                 "format": str(payload.get("format", "") or ""),
@@ -5991,6 +5994,8 @@ async def gate_peer_push(request: Request):
                 "public_key": clean_event["public_key"],
                 "public_key_algo": clean_event["public_key_algo"],
                 "protocol_version": clean_event["protocol_version"],
+                # Ledger link: lets the receiver check the ledger event id.
+                "prev_hash": clean_event["prev_hash"],
                 "payload": final_payload,
             }
         )
@@ -6058,7 +6063,9 @@ async def gate_peer_pull(request: Request):
     if after_count >= total:
         return {"ok": True, "events": [], "total": total, "gate_id": gate_id}
 
-    batch = all_events[after_count : after_count + _PEER_PUSH_BATCH_SIZE]
+    from services.mesh.mesh_hashchain import private_gate_wire_events
+
+    batch = private_gate_wire_events(all_events[after_count : after_count + _PEER_PUSH_BATCH_SIZE])
     return {"ok": True, "events": batch, "total": total, "gate_id": gate_id}
 
 
